@@ -69,7 +69,7 @@ export function AssessmentForm({ patientId, draft, onChange, editingId, compact 
                     >
                       <input type="radio" className="mt-1 accent-forest w-4 h-4 shrink-0" name={`${editingId ?? 'new'}-${item.key}`} checked={on} onChange={() => pick(item.key, o.score)} />
                       <span className={`font-display w-6 shrink-0 ${on ? 'text-forest' : 'text-stone-500'}`}>{o.score}</span>
-                      <span className="text-[15px] leading-snug">{o.text}</span>
+                      <span className="text-base leading-snug">{o.text}</span>
                     </label>
                   );
                 })}

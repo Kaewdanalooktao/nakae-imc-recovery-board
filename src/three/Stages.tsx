@@ -1,21 +1,35 @@
 // Smaller 3D stages: welcome island, character preview, reward chest.
 import { useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, OrbitControls, Sparkles } from '@react-three/drei';
+import { Environment, Html, Lightformer, OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import type { CharacterSettings } from '../types';
 import { Character, type CharAction, type StepHandler } from './Character';
 import { FootFX, spawnStep, type FootFXApi } from './FootFX';
 import { LANDMARKS_BY_NAME as LANDMARKS, Pine, SugarPalm, Tree } from './landmarks/Landmarks';
+import { surface } from './surface';
 import { PRESETS, defaultCharacter } from '../game/characters';
 import { BlueCloud, Box, Coin, MountainRange, ScreenSun, Sway, useWaterMaterial } from './parts';
+
+/** Soft sky and bounce light so faces and cloth read as round and real. Generated here, nothing downloaded. */
+export function SoftSky({ intensity = 0.45 }: { intensity?: number }) {
+  return (
+    <Environment resolution={64} frames={1} environmentIntensity={intensity}>
+      <color attach="background" args={['#BFD9E8']} />
+      <Lightformer form="rect" intensity={3} color="#FFF1DC" position={[4, 5, 5]} scale={[6, 6, 1]} />
+      <Lightformer form="rect" intensity={1.2} color="#CFE6FF" position={[-5, 3, 2]} scale={[5, 5, 1]} />
+      <Lightformer form="rect" intensity={0.7} color="#B9D79A" position={[0, -5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[12, 12, 1]} />
+    </Environment>
+  );
+}
 
 function Lights({ shadows = true }: { shadows?: boolean }) {
   return (
     <>
-      <hemisphereLight args={['#FFF5DF', '#7CC96E', 0.8]} />
-      <ambientLight intensity={0.3} />
-      <directionalLight position={[6, 10, 6]} intensity={1.8} castShadow={shadows} shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} />
+      <SoftSky intensity={0.6} />
+      <hemisphereLight args={['#FFF5DF', '#8FB57C', 0.45]} />
+      <directionalLight position={[-4, 5, -6]} intensity={0.9} color="#CFE3FF" />
+      <directionalLight position={[4, 7, 7]} intensity={2.1} color="#FFEFD8" shadow-bias={-0.0004} shadow-normalBias={0.02} castShadow={shadows} shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} />
     </>
   );
 }
@@ -29,15 +43,15 @@ function FloatingIsland({ children, r = 6 }: { children?: ReactNode; r?: number 
     <group ref={ref}>
       <mesh position={[0, -0.3, 0]} receiveShadow>
         <cylinderGeometry args={[r, r - 0.2, 0.6, 40]} />
-        <meshStandardMaterial color="#94D47F" />
+        <primitive object={surface('grass', '#8FB05A')} attach="material" />
       </mesh>
       <mesh position={[0, -1.6, 0]}>
         <cylinderGeometry args={[r - 0.2, r * 0.35, 2.2, 40]} />
-        <meshStandardMaterial color="#A66B3F" />
+        <primitive object={surface('soil', '#9A6A42')} attach="material" />
       </mesh>
       <mesh position={[0, -3.1, 0]}>
         <coneGeometry args={[r * 0.35, 1.6, 20]} />
-        <meshStandardMaterial color="#7D4D2A" />
+        <primitive object={surface('stone', '#7A583D')} attach="material" />
       </mesh>
       {children}
     </group>
@@ -45,28 +59,29 @@ function FloatingIsland({ children, r = 6 }: { children?: ReactNode; r?: number 
 }
 
 /** Golden-hour gradient sky dome. */
-function SkyDome() {
+export function SkyDome({ day = false }: { day?: boolean }) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
-        uniforms: {},
+        uniforms: { day: { value: day ? 1 : 0 } },
         vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vP; void main(){
+        fragmentShader: `uniform float day; varying vec3 vP; void main(){
           float h = vP.y;
           vec3 top = vec3(0.36,0.66,0.92);
           vec3 mid = vec3(0.70,0.87,0.97);
           vec3 hor = vec3(1.0,0.86,0.66);
           vec3 low = vec3(0.98,0.74,0.62);
+          mid = mix(mid, vec3(0.62,0.80,0.92), day); hor = mix(hor, vec3(0.90,0.94,0.93), day); low = mix(low, vec3(0.72,0.85,0.90), day);
           vec3 c = h > 0.25 ? mix(mid, top, smoothstep(0.25,0.9,h)) : h > -0.05 ? mix(hor, mid, smoothstep(-0.05,0.25,h)) : mix(low, hor, smoothstep(-0.6,-0.05,h));
           gl_FragColor = vec4(c,1.0);
         }`,
       }),
-    [],
+    [day],
   );
   return (
-    <mesh material={mat} scale={120}>
+    <mesh material={mat} scale={220}>
       <sphereGeometry args={[1, 32, 16]} />
     </mesh>
   );
@@ -93,11 +108,11 @@ function MiniIsland({ position, phase = 0 }: { position: [number, number, number
     <group ref={ref} position={position}>
       <mesh position={[0, -0.1, 0]}>
         <cylinderGeometry args={[0.9, 0.85, 0.25, 18]} />
-        <meshStandardMaterial color="#94D47F" />
+        <primitive object={surface('grass', '#8FB05A')} attach="material" />
       </mesh>
       <mesh position={[0, -0.7, 0]}>
         <coneGeometry args={[0.85, 1.1, 14]} />
-        <meshStandardMaterial color="#A66B3F" />
+        <primitive object={surface('soil', '#9A6A42')} attach="material" />
       </mesh>
       <Coin position={[0, 0.6, 0]} size={0.3} />
     </group>
@@ -211,23 +226,23 @@ export function WelcomeStage({ settings }: { settings: CharacterSettings }) {
       <MountainRange radius={80} count={36} yBase={-17} minH={11} maxH={17} color="#8FB4C8" peak="#A9C8D8" seed={11} />
       <MountainRange radius={62} count={30} yBase={-15} minH={8} maxH={13} color="#7BA98F" peak="#96BFA2" seed={5} />
       <MountainRange radius={48} count={24} yBase={-13} minH={6} maxH={9.5} color="#6A9E7C" peak="#86B48F" seed={23} />
-      <hemisphereLight args={['#FFF1DA', '#7CC96E', 0.85]} />
-      <ambientLight intensity={0.28} />
+      <SoftSky intensity={0.4} />
+      <hemisphereLight args={['#FFF1DA', '#8FB57C', 0.6]} />
       <directionalLight position={[-9, 14, 8]} intensity={2.1} color="#FFE2B5" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-11} shadow-camera-right={11} shadow-camera-top={11} shadow-camera-bottom={-11} shadow-bias={-0.0005} />
       <group position={[0, -1.3, 0]}>
         <FloatingIsland r={9.6}>
           {/* loop path around the central plaza */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
             <ringGeometry args={[LOOP_R - 0.62, LOOP_R + 0.62, 80]} />
-            <meshStandardMaterial color="#C9A06B" />
+            <primitive object={surface('soil', '#B08E62')} attach="material" />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
             <ringGeometry args={[LOOP_R - 0.48, LOOP_R + 0.48, 80]} />
-            <meshStandardMaterial color="#F1D9A6" />
+            <primitive object={surface('soil', '#D9BC8A')} attach="material" />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} receiveShadow>
             <circleGeometry args={[2.9, 48]} />
-            <meshStandardMaterial color="#E9DDC2" />
+            <primitive object={surface('stone', '#D8CBB0')} attach="material" />
           </mesh>
 
           {/* heart of Na Kae: Phra That Si Khun */}
@@ -304,11 +319,11 @@ export function PreviewStage({ settings, action }: { settings: CharacterSettings
       <Lights />
       <mesh position={[0, -0.15, 0]} receiveShadow>
         <cylinderGeometry args={[1.6, 1.75, 0.3, 40]} />
-        <meshStandardMaterial color="#A7E8C3" />
+        <primitive object={surface('stone', '#B9AD98')} attach="material" />
       </mesh>
       <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[1.55, 40]} />
-        <meshStandardMaterial color="#94D47F" />
+        <primitive object={surface('grass', '#8FB05A')} attach="material" />
       </mesh>
       <Character settings={settings} action={action} speed={v} onStep={onStep} />
       <FootFX api={fx} scroll={moving ? v : 0} />

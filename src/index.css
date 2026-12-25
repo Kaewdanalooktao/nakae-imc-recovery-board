@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  /* everything sized in rem grows with this: comfortable for older eyes */
+  font-size: 17px;
+}
 :root {
   color-scheme: light;
 }
@@ -11,6 +15,8 @@ body,
   min-height: 100%;
 }
 body {
+  line-height: 1.65;
+  text-rendering: optimizeLegibility;
   @apply bg-cream text-stone-800 font-sans antialiased;
   background-image: radial-gradient(circle at 10% 0%, #d5f5e3 0, transparent 40%), radial-gradient(circle at 90% 10%, #e3f3fb 0, transparent 35%);
 }
@@ -18,7 +24,9 @@ h1,
 h2,
 h3,
 .font-display {
-  font-family: Prompt, system-ui, sans-serif;
+  font-family: Mitr, system-ui, sans-serif;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 @layer components {
@@ -27,7 +35,7 @@ h3,
     box-shadow: 0 4px 0 #f0dfb6, 0 10px 24px -12px rgba(47, 133, 90, 0.35);
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[44px] font-display text-[15px] transition-all select-none whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[44px] font-display text-base transition-all select-none whitespace-nowrap;
     @apply disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn:not(:disabled):active {
@@ -58,7 +66,7 @@ h3,
     @apply min-h-[36px] px-3 text-sm rounded-lg;
   }
   .input {
-    @apply w-full rounded-xl border-2 border-mint bg-white px-3 min-h-[44px] text-[15px] outline-none focus:border-forest focus:ring-4 focus:ring-mint/50;
+    @apply w-full rounded-xl border-2 border-mint bg-white px-3 min-h-[44px] text-base outline-none focus:border-forest focus:ring-4 focus:ring-mint/50;
   }
   .label {
     @apply block text-sm font-semibold text-forest-dark mb-1;
@@ -81,8 +89,8 @@ h3,
   transform: translateX(-50%);
   background: #22643f;
   color: #fff;
-  font-size: 12px;
-  line-height: 1.35;
+  font-size: 14px;
+  line-height: 1.5;
   padding: 6px 9px;
   border-radius: 8px;
   white-space: normal;
@@ -90,7 +98,7 @@ h3,
   max-width: 220px;
   z-index: 60;
   pointer-events: none;
-  font-family: 'IBM Plex Sans Thai', sans-serif;
+  font-family: 'IBM Plex Sans Thai Looped', sans-serif;
   font-weight: 400;
 }
 
@@ -103,7 +111,7 @@ h3,
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 600 17px Prompt, sans-serif;
+  font: 600 17px Mitr, sans-serif;
   border: 3px solid #fff;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
 }
@@ -126,7 +134,7 @@ h3,
   margin-top: 4px;
   background: rgba(255, 245, 223, 0.95);
   color: #22643f;
-  font: 500 13px Prompt, sans-serif;
+  font: 500 15px Mitr, sans-serif;
   padding: 2px 8px;
   border-radius: 8px;
   white-space: nowrap;
@@ -150,7 +158,7 @@ h3,
   white-space: nowrap;
   background: linear-gradient(180deg, #2f855a, #22643f);
   color: #fff;
-  font: 600 13px Prompt, sans-serif;
+  font: 500 15px Mitr, sans-serif;
   padding: 2px 9px 2px 3px;
   border-radius: 999px;
   border: 2px solid #ffc857;
@@ -176,7 +184,7 @@ h3,
   align-items: center;
   justify-content: center;
   color: #7d4d2a;
-  font: 600 calc(var(--s, 48px) * 0.36) Prompt, sans-serif;
+  font: 600 calc(var(--s, 48px) * 0.36) Mitr, sans-serif;
 }
 .coin3d.spin {
   animation: coinspin 2.4s linear infinite;
@@ -292,7 +300,7 @@ h3,
 
 /* ===================== Cover page ===================== */
 .title-gold {
-  font-family: Prompt, sans-serif;
+  font-family: Mitr, sans-serif;
   font-weight: 700;
   letter-spacing: 0.02em;
   background: linear-gradient(180deg, #fff6cf 0%, #ffd66b 38%, #f2a51f 62%, #c77a12 100%);
@@ -307,7 +315,7 @@ h3,
   position: relative;
   background: linear-gradient(180deg, #48a673, #2f855a 55%, #22643f);
   color: #fff5df;
-  font-family: Prompt, sans-serif;
+  font-family: Mitr, sans-serif;
   font-weight: 700;
   letter-spacing: 0.18em;
   padding: 4px 26px;
@@ -327,7 +335,7 @@ h3,
   gap: 10px;
   min-height: 64px;
   border-radius: 18px;
-  font-family: Prompt, sans-serif;
+  font-family: Mitr, sans-serif;
   font-weight: 700;
   font-size: 22px;
   color: #6b3e1c;
@@ -387,7 +395,7 @@ h3,
   white-space: nowrap;
   background: rgba(255, 245, 223, 0.95);
   color: #22643f;
-  font: 600 14px Prompt, sans-serif;
+  font: 500 16px Mitr, sans-serif;
   padding: 3px 10px;
   border-radius: 999px;
   border: 2px solid #ffc857;
@@ -396,5 +404,5 @@ h3,
 .cover-label.is-main {
   background: linear-gradient(180deg, #48a673, #2f855a);
   color: #fff5df;
-  font-size: 16px;
+  font-size: 18px;
 }

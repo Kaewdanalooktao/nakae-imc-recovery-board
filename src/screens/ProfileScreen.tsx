@@ -58,7 +58,7 @@ export function ProfileScreen({ view }: { view: PatientView }) {
             {rows.map(([k, v]) => (
               <div key={k} className="border-b border-cream-dark pb-1.5">
                 <dt className="text-xs text-stone-500">{k}</dt>
-                <dd className="text-[15px]">{v}</dd>
+                <dd className="text-base">{v}</dd>
               </div>
             ))}
           </dl>
@@ -67,7 +67,7 @@ export function ProfileScreen({ view }: { view: PatientView }) {
             <div className="rounded-xl bg-cream p-2">
               <div className="text-xs text-stone-500">ADL เริ่มต้น</div>
               <div className="font-display text-2xl text-forest">{p.initialADL ?? '–'}</div>
-              <div className="text-[11px] text-stone-400">{p.initialADLSource === 'registration' ? 'จากใบส่งตัว' : p.initialADLSource === 'round1' ? 'จากครั้งที่ 1' : ''}</div>
+              <div className="text-xs text-stone-400">{p.initialADLSource === 'registration' ? 'จากใบส่งตัว' : p.initialADLSource === 'round1' ? 'จากครั้งที่ 1' : ''}</div>
             </div>
             <div className="rounded-xl bg-cream p-2">
               <div className="text-xs text-stone-500">ADL ปัจจุบัน</div>

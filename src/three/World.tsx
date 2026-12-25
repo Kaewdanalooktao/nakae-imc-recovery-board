@@ -7,10 +7,13 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { LAKES, MAP_SIZE, RIVER_POINTS, STATIONS } from '../game/stations';
 import type { CharacterSettings } from '../types';
+import { SkyDome, SoftSky } from './Stages';
 import { Character, type CharAction, type StepHandler } from './Character';
 import { FootFX, spawnStep, type FootFXApi } from './FootFX';
 import { LANDMARKS, Mountain, Pine, SugarPalm, Tree } from './landmarks/Landmarks';
-import { Ball, BlueCloud, Coin, ScreenSun, Sway, rng, useWaterMaterial } from './parts';
+import { GrassField, Pebbles, Rock, flowerMat, fbm } from './nature';
+import { surface } from './surface';
+import { BlueCloud, Coin, ScreenSun, Sway, rng, useWaterMaterial } from './parts';
 
 export type Quality = 'high' | 'low';
 
@@ -96,34 +99,62 @@ const BACK_MOUNTAINS: [number, number, number, number, string][] = [
 ];
 
 // --- Terrain -------------------------------------------------------------------
+const near2 = (list: { x: number; z: number }[], x: number, z: number) => {
+  let m = 1e9;
+  for (const p of list) m = Math.min(m, (p.x - x) ** 2 + (p.z - z) ** 2);
+  return Math.sqrt(m);
+};
+/** Ground painted once for the whole district: meadow, worn earth by roads and buildings, damp banks. */
+function groundTexture() {
+  const { w, d } = MAP_SIZE;
+  const S = 420;
+  const H = Math.round((S * d) / w);
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(S, H);
+  const centres = STATIONS.map((_, i) => landmarkCenter(i));
+  const lerp = THREE.MathUtils.lerp;
+  const step = THREE.MathUtils.smoothstep;
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < S; i++) {
+      const x = (i / S - 0.5) * w;
+      const z = (j / H - 0.5) * d;
+      const n = fbm(x * 0.22, 1, z * 0.22);
+      const f = fbm(x * 1.3, 5, z * 1.3);
+      let col = [lerp(92, 158, n) + f * 26 - 10, lerp(128, 166, n) + f * 24 - 10, lerp(58, 82, n) + f * 12 - 6];
+      const mix = (t: number, to: number[]) => (col = col.map((v, k) => lerp(v, to[k], t)));
+      const road = near2(PATH_SAMPLES, x, z) + (f - 0.5) * 0.8;
+      mix((1 - step(road, 0.7, 1.75)) * 0.95, [178, 146, 100]);
+      let lm = 1e9;
+      for (let k = 0; k < centres.length; k++) if (![3, 5, 6, 7, 8, 13, 14, 19].includes(k)) lm = Math.min(lm, Math.hypot(centres[k][0] - x, centres[k][1] - z));
+      mix((1 - step(lm + (f - 0.5) * 1.6, 1.9, 3.1)) * 0.75, [186, 164, 122]);
+      const river = near2(RIVER_SAMPLES, x, z) + (f - 0.5) * 0.6;
+      mix((1 - step(river, 0.8, 1.7)) * 0.9, [150, 128, 88]);
+      img.data.set([col[0], col[1], col[2], 255], (j * S + i) * 4);
+    }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+let ground: THREE.Texture | null = null;
+
 function Terrain() {
   const { w, d } = MAP_SIZE;
-  const patches = useMemo(() => {
-    const r = rng(7);
-    return Array.from({ length: 16 }, () => ({ x: (r() - 0.5) * (w - 6), z: (r() - 0.5) * (d - 6), s: 1.5 + r() * 2.5, c: r() > 0.5 ? '#A4DE91' : '#86CC74' }));
-  }, [w, d]);
+  ground ??= groundTexture();
   return (
     <group>
-      <RoundedBox args={[w, 1.2, d]} radius={0.55} smoothness={3} position={[0, -0.6, 0]} receiveShadow>
-        <meshStandardMaterial color="#94D47F" roughness={0.95} />
-      </RoundedBox>
-      <RoundedBox args={[w - 0.4, 2.6, d - 0.4]} radius={0.6} smoothness={3} position={[0, -2.2, 0]}>
-        <meshStandardMaterial color="#A66B3F" roughness={1} />
-      </RoundedBox>
-      <RoundedBox args={[w - 1.2, 1.2, d - 1.2]} radius={0.5} smoothness={2} position={[0, -3.8, 0]}>
-        <meshStandardMaterial color="#7D4D2A" roughness={1} />
-      </RoundedBox>
+      <RoundedBox args={[w, 1.2, d]} radius={0.55} smoothness={3} position={[0, -0.61, 0]} receiveShadow material={surface('grass', '#86A653')} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow material={surface('grass', '#ffffff', { map: ground })}>
+        <planeGeometry args={[w - 1.0, d - 1.0]} />
+      </mesh>
+      <RoundedBox args={[w - 0.4, 2.6, d - 0.4]} radius={0.6} smoothness={3} position={[0, -2.2, 0]} material={surface('soil', '#9A6A42')} />
+      <RoundedBox args={[w - 1.2, 1.2, d - 1.2]} radius={0.5} smoothness={2} position={[0, -3.8, 0]} material={surface('stone', '#7C5B40')} />
       {[[-10, -6, 4], [8, -4, 5], [0, -5, 3], [14, 6, 3.5], [-14, 7, 3]].map(([x, y, r], i) => (
-        <mesh key={i} position={[x * 1.2, -4.2 + y * 0.2, (i - 2) * 6]} rotation={[Math.PI, 0, 0]}>
-          <coneGeometry args={[r, 3.5, 7]} />
-          <meshStandardMaterial color="#6B4226" roughness={1} />
-        </mesh>
-      ))}
-      {patches.map((p, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[p.x, 0.005, p.z]} receiveShadow>
-          <circleGeometry args={[p.s, 20]} />
-          <meshStandardMaterial color={p.c} roughness={1} />
-        </mesh>
+        <Rock key={i} size={[r * 2, 5, r * 1.8]} position={[x * 1.2, -4.6 + y * 0.2, (i - 2) * 6]} color="#7A583D" seed={i + 1} />
       ))}
     </group>
   );
@@ -132,31 +163,25 @@ function Terrain() {
 function Road() {
   const edge = useMemo(() => ribbon(PATH_CURVE, 1.75, 400, 0.025), []);
   const top = useMemo(() => ribbon(PATH_CURVE, 1.35, 400, 0.04), []);
-  const dashes = useMemo(() => {
-    const out: { p: THREE.Vector3; a: number }[] = [];
-    for (let i = 0; i < 160; i++) {
-      const t = (i + 0.5) / 160;
+  const stones = useMemo(() => {
+    const r = rng(88);
+    const out: { x: number; z: number; s: number; r: number }[] = [];
+    for (let i = 0; i < 420; i++) {
+      const t = r();
       const p = PATH_CURVE.getPoint(t);
-      if (p.distanceTo(BRIDGE_POS) < BRIDGE_HALF + 0.2) continue;
+      if (p.distanceTo(BRIDGE_POS) < BRIDGE_HALF + 0.3) continue;
       const tan = PATH_CURVE.getTangent(t);
-      out.push({ p, a: Math.atan2(tan.x, tan.z) });
+      const l = Math.hypot(tan.x, tan.z) || 1;
+      const side = (r() > 0.5 ? 1 : -1) * (0.82 + r() * 0.16);
+      out.push({ x: p.x - (tan.z / l) * side, z: p.z + (tan.x / l) * side, s: 0.05 + r() * 0.07, r: r() });
     }
     return out;
   }, []);
   return (
     <group>
-      <mesh geometry={edge} receiveShadow>
-        <meshStandardMaterial color="#C9A06B" roughness={1} />
-      </mesh>
-      <mesh geometry={top} receiveShadow>
-        <meshStandardMaterial color="#F1D9A6" roughness={1} />
-      </mesh>
-      {dashes.map((d, i) => (
-        <mesh key={i} position={[d.p.x, 0.05, d.p.z]} rotation={[-Math.PI / 2, 0, -d.a]}>
-          <planeGeometry args={[0.12, 0.35]} />
-          <meshBasicMaterial color="#FFF5DF" />
-        </mesh>
-      ))}
+      <mesh geometry={edge} receiveShadow material={surface('soil', '#B08E62')} />
+      <mesh geometry={top} receiveShadow material={surface('soil', '#D9BC8A')} />
+      <Pebbles points={stones} color="#BDB09A" />
     </group>
   );
 }
@@ -164,13 +189,25 @@ function Road() {
 function River() {
   const mat = useWaterMaterial('river');
   const bank = useMemo(() => ribbon(RIVER_CURVE, 2.3, 200, 0.012), []);
-  const water = useMemo(() => ribbon(RIVER_CURVE, 1.7, 200, 0.03), []);
+  const water = useMemo(() => ribbon(RIVER_CURVE, 1.75, 200, 0.03), []);
+  const banks = useMemo(() => {
+    const r = rng(17);
+    return Array.from({ length: 240 }, () => {
+      const t = r();
+      const p = RIVER_CURVE.getPoint(t);
+      const tan = RIVER_CURVE.getTangent(t);
+      const l = Math.hypot(tan.x, tan.z) || 1;
+      const side = (r() > 0.5 ? 1 : -1) * (0.82 + r() * 0.36);
+      return { x: p.x - (tan.z / l) * side, z: p.z + (tan.x / l) * side, s: 0.05 + r() * r() * 0.2, r: r() };
+    });
+  }, []);
   return (
     <group>
       <mesh geometry={bank} receiveShadow>
-        <meshStandardMaterial color="#D9C38F" roughness={1} />
+        <primitive object={surface('soil', '#A98F62')} attach="material" />
       </mesh>
       <mesh geometry={water} material={mat} />
+      <Pebbles points={banks} />
     </group>
   );
 }
@@ -181,16 +218,16 @@ function Waterfall() {
   const { x, z, r } = LAKES.waterfallPond;
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0.3, 2.2, -2.4]} castShadow>
-        <boxGeometry args={[3.4, 4.4, 1.6]} />
-        <meshStandardMaterial color="#9C8E7A" roughness={1} />
-      </mesh>
-      <mesh position={[0.3, 4.5, -2.4]}>
-        <boxGeometry args={[3.6, 0.3, 1.8]} />
-        <meshStandardMaterial color="#5BAA68" />
-      </mesh>
+      <Rock size={[2.4, 5.2, 2.2]} position={[-0.95, 1.9, -2.5]} color="#9A8A72" seed={2} />
+      <Rock size={[2.2, 4.8, 2.2]} position={[1.6, 1.75, -2.5]} color="#8F7F68" seed={6} />
+      <Rock size={[2.0, 4.6, 1.5]} position={[0.3, 1.9, -2.75]} color="#857660" seed={4} />
+      <Rock size={[1.0, 0.7, 0.8]} position={[-0.8, 0.1, -1.15]} color="#9A8A72" seed={3} />
+      <Rock size={[0.9, 0.6, 0.8]} position={[1.35, 0.1, -1.1]} color="#8F7F68" seed={5} />
+      {[[-1.3, 4.3, -2.5], [1.8, 4.0, -2.6]].map((p, i) => (
+        <Tree key={i} position={p as [number, number, number]} s={0.8} />
+      ))}
       <mesh position={[0.3, 2.2, -1.58]} material={fall}>
-        <planeGeometry args={[0.9, 4.4]} />
+        <planeGeometry args={[0.95, 4.3]} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} material={pond}>
         <circleGeometry args={[r, 32]} />
@@ -222,7 +259,19 @@ function Scenery({ quality }: { quality: Quality }) {
       const z = (r() - 0.5) * MAP_SIZE.d;
       if (isFree(x, z)) flowers.push({ x, z, c: cols[Math.floor(r() * cols.length)] });
     }
-    return { trees, flowers };
+    const grass: { x: number; z: number; s: number; r: number }[] = [];
+    const want2 = quality === 'high' ? 5200 : 1100;
+    for (guard = 0; grass.length < want2 && guard < want2 * 4; guard++) {
+      const x = (r() - 0.5) * (MAP_SIZE.w - 1.6);
+      const z = (r() - 0.5) * (MAP_SIZE.d - 1.6);
+      if (fbm(x * 0.5, 2, z * 0.5) < 0.42) continue;
+      if (near2(PATH_SAMPLES, x, z) < 1.15 || near2(RIVER_SAMPLES, x, z) < 1.15) continue;
+      if (Object.values(LAKES).some((l) => Math.hypot(l.x - x, l.z - z) < l.r + 0.3)) continue;
+      if (STATIONS.some((_, i) => { const [a, b] = landmarkCenter(i); return Math.hypot(a - x, b - z) < 2.7; })) continue;
+      grass.push({ x, z, s: 0.6 + r() * 0.7, r: r() });
+    }
+    for (const f of flowers) for (let k = 0; k < 4; k++) grass.push({ x: f.x + (r() - 0.5) * 0.4, z: f.z + (r() - 0.5) * 0.4, s: 0.8, r: r() });
+    return { trees, flowers, grass };
   }, [quality]);
   const greens = ['#4FAF5B', '#5DBB64', '#3E9E52', '#6CC070'];
   return (
@@ -237,18 +286,15 @@ function Scenery({ quality }: { quality: Quality }) {
         ),
       )}
       {items.flowers.map((f, i) => (
-        <Sway key={i} position={[f.x, 0, f.z]} amount={0.18} speed={2.2} phase={i}>
-          {[0, 1, 2, 3].map((k) => (
-            <group key={k} position={[Math.cos(k * 1.7) * 0.22, 0, Math.sin(k * 1.7) * 0.22]}>
-              <mesh position={[0, 0.12, 0]}>
-                <cylinderGeometry args={[0.012, 0.012, 0.24, 4]} />
-                <meshStandardMaterial color="#3E9E52" />
-              </mesh>
-              <Ball r={0.06} color={f.c} position={[0, 0.26, 0]} shadow={false} />
-            </group>
+        <Sway key={i} position={[f.x, 0, f.z]} amount={0.1} speed={2.2} phase={i}>
+          {[0, 1, 2, 3, 4, 5].map((k) => (
+            <mesh key={k} position={[Math.cos(k * 1.9) * 0.2, 0.2 + (k % 3) * 0.03, Math.sin(k * 1.9) * 0.2]} rotation={[-1.1, k, 0]} material={flowerMat(f.c)}>
+              <planeGeometry args={[0.13, 0.13]} />
+            </mesh>
           ))}
         </Sway>
       ))}
+      <GrassField points={items.grass} />
       {BACK_MOUNTAINS.map(([x, z, r, h, c], i) => (
         <Mountain key={i} position={[x, 0, z]} r={r} h={h} color={c} />
       ))}
@@ -649,10 +695,10 @@ export function MapScene(p: MapSceneProps) {
   const high = p.quality === 'high';
   return (
     <>
-      <color attach="background" args={['#BFE6F7']} />
-      <fog attach="fog" args={['#CFEFFA', 55, 120]} />
-      <hemisphereLight args={['#FFF5DF', '#7CC96E', 0.75]} />
-      <ambientLight intensity={0.25} />
+      <SkyDome day />
+      <fog attach="fog" args={['#D6E8EE', 60, 170]} />
+      <SoftSky intensity={0.35} />
+      <hemisphereLight args={['#FFF5DF', '#8FB57C', 0.65]} />
       <directionalLight
         position={[22, 32, 14]}
         intensity={1.9}

@@ -43,7 +43,7 @@ export function WelcomeScreen() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#1b4f33]/55 to-transparent" />
       <div className="pointer-events-none absolute inset-0 cover-motes" />
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between px-4 pt-5 pb-6 sm:pt-8 sm:pb-10">
+      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-between px-4 pt-5 pb-6 sm:pt-8 sm:pb-10">
         {/* Title lockup */}
         <div className="flex flex-col items-center text-center title-drop">
           <div className="flex items-center gap-3 sm:gap-4">
@@ -51,14 +51,14 @@ export function WelcomeScreen() {
             <div className="text-left leading-none">
               <div className="title-gold text-[44px] sm:text-[72px]">NAKAE IMC</div>
               <div className="ribbon mt-1 sm:mt-2">
-                <span className="text-[15px] sm:text-[24px]">RECOVERY BOARD</span>
+                <span className="text-base sm:text-[24px]">RECOVERY BOARD</span>
               </div>
             </div>
           </div>
           <div className="mt-3 sm:mt-4 rounded-full bg-cream/95 border-2 border-gold px-4 sm:px-6 py-1 sm:py-1.5 shadow-lg">
-            <span className="font-display text-forest-dark text-[15px] sm:text-xl">{PRODUCT_TH}</span>
+            <span className="font-display text-forest-dark text-base sm:text-xl">{PRODUCT_TH}</span>
           </div>
-          <p className="mt-2 sm:mt-3 max-w-xl text-white text-[13px] sm:text-base font-medium tagline-shadow">“{TAGLINE}”</p>
+          <p className="mt-2 sm:mt-3 max-w-xl rounded-full bg-[#1b4f33]/45 px-4 py-0.5 text-white text-sm sm:text-base font-medium tagline-shadow">“{TAGLINE}”</p>
         </div>
 
         {/* Actions */}

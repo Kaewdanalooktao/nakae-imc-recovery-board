@@ -17,7 +17,7 @@ export function Toasts() {
           }`}
         >
           {t.kind === 'success' ? <CheckCircle2 size={20} /> : t.kind === 'error' ? <XCircle size={20} /> : <Info size={20} />}
-          <span className="text-[15px] flex-1">{t.text}</span>
+          <span className="text-base flex-1">{t.text}</span>
           <button onClick={() => dismissToast(t.id)} aria-label="ปิด" className="opacity-80 hover:opacity-100">
             <X size={16} />
           </button>
@@ -88,7 +88,7 @@ export function ConfirmDialog() {
         </>
       }
     >
-      <div className="space-y-3 text-[15px]">
+      <div className="space-y-3 text-base">
         {c.message}
         {c.reasonLabel && (
           <div>

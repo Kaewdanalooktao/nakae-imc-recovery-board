@@ -9,7 +9,7 @@ import { validateBands } from '../clinical/barthel';
 import type { CriteriaBand } from '../types';
 
 export function SettingsScreen() {
-  const { db, apply, replaceDb, confirm, toast } = useStore();
+  const { cloud, db, apply, replaceDb, confirm, toast } = useStore();
   const cur = activeCriteria(db);
   const [bands, setBands] = useState<CriteriaBand[]>(cur.bands.map((b) => ({ ...b })));
   const [source, setSource] = useState(cur.source);
@@ -144,7 +144,7 @@ export function SettingsScreen() {
           <Database size={20} /> สำรองและกู้คืนข้อมูล
         </h3>
         <p className="text-sm text-stone-600 mb-3">
-          ต้นแบบนี้เก็บข้อมูลใน LocalStorage ของเบราว์เซอร์เครื่องนี้ (ไม่ส่งออกนอกเครื่อง) โครงสร้างข้อมูลออกแบบให้ย้ายไป Supabase PostgreSQL ได้ในอนาคต
+          {cloud.email ? 'ข้อมูลเก็บในฐานข้อมูลกลาง การนำเข้าหรือล้างข้อมูลมีผลกับเจ้าหน้าที่ทุกคน' : 'ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น เข้าสู่ระบบเพื่อบันทึกลงฐานข้อมูลกลาง'}
         </p>
         <div className="flex flex-wrap gap-2">
           <button className="btn-primary" onClick={() => { exportJSON(db); toast('ส่งออกไฟล์สำรองแล้ว'); }}>
@@ -167,7 +167,7 @@ export function SettingsScreen() {
           <button
             className="btn-danger"
             onClick={async () => {
-              const r = await confirm({ title: 'ล้างข้อมูลทั้งหมด?', danger: true, typeToConfirm: 'ลบทั้งหมด', confirmText: 'ล้างข้อมูล', message: <p>ผู้ป่วย ผลประเมิน เหรียญ และประวัติทั้งหมดในเครื่องนี้จะถูกลบ กรุณาส่งออก JSON ก่อน</p> });
+              const r = await confirm({ title: 'ล้างข้อมูลทั้งหมด?', danger: true, typeToConfirm: 'ลบทั้งหมด', confirmText: 'ล้างข้อมูล', message: <p>ผู้ป่วย ผลประเมิน เหรียญ และประวัติทั้งหมด{cloud.email ? 'ในฐานข้อมูลกลาง (ทุกเครื่อง)' : 'ในเครื่องนี้'}จะถูกลบ กรุณาส่งออก JSON ก่อน</p> });
               if (r.ok) {
                 replaceDb(emptyDb());
                 toast('ล้างข้อมูลแล้ว');

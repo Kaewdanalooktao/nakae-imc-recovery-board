@@ -1,6 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AchievementId, AppDatabase } from '../types';
-import { repository } from './repository';
+import { clearCloudCache, loadCloudCache, repository, saveCloudCache, saveConflictCopy } from './repository';
+import { batchEmpty, batchSize, diff, emptyBase, isStaff, pull, push, supabase, type Base } from './cloud';
+import { emptyDb } from './operations';
+
+/** local = this device only; synced/saving/offline describe the shared database. */
+export type CloudStatus = 'local' | 'connecting' | 'synced' | 'saving' | 'offline';
+export interface CloudInfo {
+  status: CloudStatus;
+  email: string | null;
+  /** Records saved here that the shared database does not have yet. */
+  waiting: number;
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  syncNow: () => Promise<void>;
+  /** Patients that were recorded on this device before signing in. */
+  localPatients: number;
+  uploadLocal: () => void;
+}
 
 export interface PendingJourney {
   patientId: string;
@@ -35,6 +52,7 @@ interface ConfirmState extends ConfirmOptions {
 
 interface StoreValue {
   db: AppDatabase;
+  cloud: CloudInfo;
   /** Runs a pure DB operation, persists it and reports errors. Returns true on success. */
   apply: (op: (db: AppDatabase) => AppDatabase, successText?: string) => boolean;
   replaceDb: (db: AppDatabase) => void;
@@ -63,18 +81,177 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 3500);
   }, []);
 
+  // --- Shared database ---------------------------------------------------------
+  const [status, setStatus] = useState<CloudStatus>('local');
+  const [email, setEmail] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(0);
+  const uidRef = useRef<string | null>(null);
+  const baseRef = useRef<Base>(emptyBase());
+  const busy = useRef<Promise<void> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+
+  const show = useCallback((next: AppDatabase) => {
+    dbRef.current = next;
+    setDb(next);
+  }, []);
+  const persist = useCallback((next: AppDatabase) => {
+    if (uidRef.current) saveCloudCache(uidRef.current, { db: next, base: baseRef.current });
+    else repository.save(next);
+  }, []);
+
+  /** Sends local changes, then loads the latest shared data. Never drops an edit made meanwhile. */
+  const sync = useCallback((): Promise<void> => {
+    if (busy.current) return busy.current;
+    const uid = uidRef.current;
+    if (!uid) return Promise.resolve();
+    const run = async () => {
+      try {
+        for (let i = 0; i < 5; i++) {
+          const sent = dbRef.current;
+          const batch = diff(baseRef.current, sent);
+          if (!batchEmpty(batch)) {
+            setStatus('saving');
+            try {
+              await push(batch);
+            } catch (e) {
+              const msg = (e as { message?: string }).message ?? '';
+              if (msg !== 'conflict') throw e;
+              saveConflictCopy(sent);
+              toast('มีคนแก้ข้อมูลเดียวกันจากอีกเครื่อง จึงใช้ข้อมูลล่าสุดในฐานข้อมูล กรุณาตรวจสอบและบันทึกรายการของคุณอีกครั้ง', 'error');
+            }
+          }
+          const fresh = await pull(dbRef.current.settings);
+          if (uidRef.current !== uid) return;
+          baseRef.current = fresh.base;
+          if (dbRef.current === sent) {
+            show({ ...fresh.db, settings: sent.settings });
+            persist(dbRef.current);
+            setWaiting(0);
+            setStatus('synced');
+            return;
+          }
+          // edited while we were talking to the server: keep the edit and go round again
+          persist(dbRef.current);
+        }
+      } catch (e) {
+        console.warn('sync failed', e);
+        if (uidRef.current !== uid) return;
+        setWaiting(batchSize(diff(baseRef.current, dbRef.current)));
+        setStatus('offline');
+      }
+    };
+    busy.current = run().finally(() => (busy.current = null));
+    return busy.current;
+  }, [persist, show, toast]);
+
+  const enter = useCallback(
+    async (uid: string, mail: string) => {
+      const cached = loadCloudCache(uid);
+      baseRef.current = cached?.base ?? emptyBase();
+      uidRef.current = uid;
+      setEmail(mail);
+      setStatus('connecting');
+      // Nothing cached: start from an empty view (not this device's own records) until the pull arrives.
+      show(cached?.db ?? { ...emptyDb(), criteriaHistory: emptyDb().criteriaHistory, settings: dbRef.current.settings });
+      if (!cached) {
+        try {
+          const fresh = await pull(dbRef.current.settings);
+          if (uidRef.current !== uid) return;
+          baseRef.current = fresh.base;
+          show(fresh.db);
+          persist(fresh.db);
+          setStatus('synced');
+        } catch (e) {
+          console.warn(e);
+          uidRef.current = null;
+          setEmail(null);
+          setStatus('local');
+          show(repository.load());
+          toast('เชื่อมต่อฐานข้อมูลไม่ได้ กรุณาลองใหม่', 'error');
+        }
+        return;
+      }
+      await sync();
+    },
+    [persist, show, sync, toast],
+  );
+
+  const leave = useCallback(async () => {
+    const uid = uidRef.current;
+    uidRef.current = null;
+    baseRef.current = emptyBase();
+    if (uid) clearCloudCache(uid);
+    await supabase.auth.signOut({ scope: 'local' });
+    setEmail(null);
+    setWaiting(0);
+    setStatus('local');
+    setPending(null);
+    show(repository.load());
+  }, [show]);
+
+  const signIn = useCallback(
+    async (mail: string, password: string) => {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: mail.trim(), password });
+      if (error) return /invalid login/i.test(error.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่';
+      try {
+        if (!(await isStaff(data.user.id))) {
+          await supabase.auth.signOut({ scope: 'local' });
+          return 'บัญชีนี้ยังไม่ได้รับสิทธิ์เจ้าหน้าที่ กรุณาติดต่อผู้ดูแลระบบ';
+        }
+      } catch {
+        await supabase.auth.signOut({ scope: 'local' });
+        return 'ตรวจสอบสิทธิ์ไม่สำเร็จ กรุณาลองใหม่';
+      }
+      await enter(data.user.id, data.user.email ?? mail);
+      return null;
+    },
+    [enter],
+  );
+
+  const signOut = useCallback(async () => {
+    await sync();
+    if (uidRef.current && !batchEmpty(diff(baseRef.current, dbRef.current))) {
+      toast('ยังมีข้อมูลที่ไม่ได้ส่งขึ้นฐานข้อมูล กรุณาต่ออินเทอร์เน็ตก่อนออกจากระบบ', 'error');
+      return;
+    }
+    await leave();
+    toast('ออกจากระบบแล้ว', 'info');
+  }, [leave, sync, toast]);
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session && !uidRef.current) void enter(data.session.user.id, data.session.user.email ?? '');
+    });
+    const wake = () => {
+      if (uidRef.current && document.visibilityState === 'visible') void sync();
+    };
+    const every = setInterval(wake, 60000);
+    window.addEventListener('focus', wake);
+    window.addEventListener('online', wake);
+    return () => {
+      clearInterval(every);
+      window.removeEventListener('focus', wake);
+      window.removeEventListener('online', wake);
+    };
+  }, [enter, sync]);
+
   const commit = useCallback(
     (next: AppDatabase) => {
       try {
-        repository.save(next);
+        persist(next);
       } catch (e) {
         toast('บันทึกลงอุปกรณ์ไม่สำเร็จ (พื้นที่เต็ม?) กรุณาส่งออกไฟล์สำรอง', 'error');
         throw e;
       }
-      dbRef.current = next;
-      setDb(next);
+      show(next);
+      if (uidRef.current) {
+        const n = batchSize(diff(baseRef.current, next));
+        setWaiting(n);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => void sync(), 400);
+      }
     },
-    [toast],
+    [persist, show, sync, toast],
   );
 
   const apply = useCallback(
@@ -94,7 +271,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Keep tabs in sync if the same app is open twice.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key && e.key.startsWith('nakae-imc-recovery-board')) {
+      if (!uidRef.current && e.key && e.key.startsWith('nakae-imc-recovery-board')) {
         const fresh = repository.load();
         dbRef.current = fresh;
         setDb(fresh);
@@ -116,9 +293,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [confirmState],
   );
 
+  const localPatients = useMemo(() => (email ? repository.load().patients.length : 0), [email]);
+  const cloud = useMemo<CloudInfo>(
+    () => ({
+      status, email, waiting, signIn, signOut, syncNow: sync, localPatients,
+      uploadLocal: () => {
+        if (dbRef.current.patients.length) return toast('ฐานข้อมูลมีผู้ป่วยอยู่แล้ว จึงไม่นำข้อมูลในเครื่องไปทับ', 'error');
+        const own = repository.load();
+        commit({ ...own, criteriaHistory: own.criteriaHistory, settings: dbRef.current.settings });
+        toast('กำลังส่งข้อมูลในเครื่องขึ้นฐานข้อมูล');
+      },
+    }),
+    [status, email, waiting, signIn, signOut, sync, localPatients, commit, toast],
+  );
+
   const value = useMemo<StoreValue>(
     () => ({
       db,
+      cloud,
       apply,
       replaceDb: commit,
       pending,
@@ -130,7 +322,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       confirmState,
       closeConfirm,
     }),
-    [db, apply, commit, pending, toasts, toast, confirm, confirmState, closeConfirm],
+    [db, cloud, apply, commit, pending, toasts, toast, confirm, confirmState, closeConfirm],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

@@ -1,9 +1,11 @@
 // 21 unique procedural landmarks – one per station (index = ADL score).
 // Each landmark is built around its local origin on the ground (y = 0).
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Ball, Box, Cone, Cyl, Flag, GableRoof, Sway, THAI_FLAG, useWaterMaterial } from '../parts';
+import { Ball, Box, Cone, Cyl, Flag, GableRoof, THAI_FLAG, useWaterMaterial } from '../parts';
+import { Frangipani, Hedge, Mountain, Pebbles, Pine, Rock, Sign, SugarPalm, Tree, Window, rand } from '../nature';
+import { surface } from '../surface';
 import { Mondop, T_GOLD, ThaiChedi, ThaiTemple } from './ThaiArchitecture';
 
 const GOLD = '#F2B53A';
@@ -16,52 +18,9 @@ function Steps({ w, n = 3, color = '#E8E0CF', y = 0 }: { w: number; n?: number; 
   return (
     <>
       {Array.from({ length: n }).map((_, i) => (
-        <Box key={i} args={[w - i * 0.35, 0.14, w - i * 0.35]} color={color} position={[0, y + 0.07 + i * 0.14, 0]} />
+        <Box key={i} args={[w - i * 0.35, 0.14, w - i * 0.35]} color={color} position={[0, y + 0.07 + i * 0.14, 0]} kind="pave" />
       ))}
     </>
-  );
-}
-
-function Tree({ position, s = 1, color = '#4FAF5B' }: { position: [number, number, number]; s?: number; color?: string }) {
-  return (
-    <Sway position={position} amount={0.04} phase={position[0] * 1.3}>
-      <Cyl args={[0.08 * s, 0.12 * s, 0.7 * s, 8]} color="#8B5A33" position={[0, 0.35 * s, 0]} />
-      <Ball r={0.45 * s} color={color} position={[0, 0.95 * s, 0]} />
-    </Sway>
-  );
-}
-
-function Pine({ position, s = 1 }: { position: [number, number, number]; s?: number }) {
-  return (
-    <Sway position={position} amount={0.035} phase={position[2]}>
-      <Cyl args={[0.07 * s, 0.1 * s, 0.5 * s, 6]} color="#7A4E2D" position={[0, 0.25 * s, 0]} />
-      <Cone args={[0.55 * s, 0.9 * s, 8]} color="#2F855A" position={[0, 0.8 * s, 0]} />
-      <Cone args={[0.42 * s, 0.75 * s, 8]} color="#3A9A66" position={[0, 1.2 * s, 0]} />
-      <Cone args={[0.28 * s, 0.6 * s, 8]} color="#48A673" position={[0, 1.55 * s, 0]} />
-    </Sway>
-  );
-}
-
-export function SugarPalm({ position, s = 1 }: { position: [number, number, number]; s?: number }) {
-  return (
-    <Sway position={position} amount={0.05} phase={position[0] + position[2]}>
-      <Cyl args={[0.07 * s, 0.11 * s, 2.4 * s, 8]} color="#6E4A2C" position={[0, 1.2 * s, 0]} />
-      {Array.from({ length: 7 }).map((_, i) => (
-        <mesh key={i} position={[0, 2.45 * s, 0]} rotation={[0.5, (i / 7) * Math.PI * 2, 0]} castShadow>
-          <coneGeometry args={[0.35 * s, 0.9 * s, 3, 1, true]} />
-          <meshStandardMaterial color={i % 2 ? '#3D9A4E' : '#55B862'} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </Sway>
-  );
-}
-
-function Mountain({ position, r, h, color = '#5BA866', snow = false, rock = '#9C8E7A' }: { position: [number, number, number]; r: number; h: number; color?: string; snow?: boolean; rock?: string }) {
-  return (
-    <group position={position}>
-      <Cone args={[r, h, 9]} color={color} position={[0, h / 2, 0]} />
-      <Cone args={[r * 0.42, h * 0.38, 9]} color={snow ? '#F4F4F4' : rock} position={[0, h * 0.82, 0]} />
-    </group>
   );
 }
 
@@ -69,19 +28,31 @@ function Mountain({ position, r, h, color = '#5BA866', snow = false, rock = '#9C
 function Hospital() {
   return (
     <group>
-      <Box args={[3.6, 1.8, 2.2]} color={WHITE} position={[0, 0.9, 0]} />
-      <Box args={[3.8, 0.18, 2.4]} color={ROOF_GREEN} position={[0, 1.88, 0]} />
-      <Box args={[1.5, 1.0, 1.4]} color={WHITE} position={[-0.6, 2.45, 0]} />
-      <Box args={[1.6, 0.15, 1.5]} color={ROOF_GREEN} position={[-0.6, 3.0, 0]} />
-      {/* red cross */}
-      <Box args={[0.6, 0.18, 0.06]} color={RED} position={[-0.6, 2.5, 0.73]} emissive={RED} emissiveIntensity={0.3} />
-      <Box args={[0.18, 0.6, 0.06]} color={RED} position={[-0.6, 2.5, 0.73]} emissive={RED} emissiveIntensity={0.3} />
-      {/* windows */}
-      {[-1.2, -0.4, 0.4, 1.2].map((x) => (
-        <Box key={x} args={[0.45, 0.4, 0.05]} color="#A7D8F0" position={[x, 1.25, 1.11]} metalness={0.3} roughness={0.2} />
+      <Box args={[4.0, 0.12, 2.6]} color="#CFC8BA" position={[0, 0.06, 0.1]} kind="pave" />
+      <Box args={[3.6, 1.8, 2.2]} color={WHITE} position={[0, 0.98, 0]} />
+      <Box args={[3.66, 0.07, 2.26]} color={ROOF_GREEN} position={[0, 1.0, 0]} />
+      <Box args={[3.9, 0.1, 2.5]} color="#EFE9DC" position={[0, 1.92, 0]} />
+      <GableRoof w={2.6} d={4.0} h={0.72} color={ROOF_GREEN} position={[0, 1.97, 0]} chofa={null} />
+      {/* entrance gable */}
+      <group position={[0.2, 1.35, 1.35]} rotation={[0, Math.PI / 2, 0]}>
+        <GableRoof w={1.7} d={1.1} h={0.55} color={ROOF_GREEN} chofa={null} />
+      </group>
+      {[-0.5, 0.9].map((x) => (
+        <Cyl key={x} args={[0.06, 0.07, 1.28, 14]} color={WHITE} position={[x, 0.7, 1.75]} />
       ))}
-      <Box args={[0.8, 0.8, 0.05]} color="#6FB6DB" position={[0.9, 0.4, 1.11]} />
-      <Box args={[1.4, 0.1, 0.9]} color={ROOF_GREEN} position={[0.9, 0.95, 1.5]} />
+      <Sign text="โรงพยาบาลนาแก" position={[0.2, 1.24, 1.9]} w={1.5} h={0.24} fg="#FFFFFF" bg="#22643F" />
+      <Box args={[0.26, 0.08, 0.04]} color={RED} position={[0.2, 1.56, 1.91]} emissive={RED} emissiveIntensity={0.3} />
+      <Box args={[0.08, 0.26, 0.04]} color={RED} position={[0.2, 1.56, 1.91]} emissive={RED} emissiveIntensity={0.3} />
+      {[-1.4, -0.85, -0.3, 0.7, 1.25].map((x) => (
+        <Window key={x} w={0.36} position={[x, 1.52, 1.11]} />
+      ))}
+      {[-1.4, -0.85, 1.4].map((x) => (
+        <Window key={x} w={0.36} position={[x, 0.62, 1.11]} />
+      ))}
+      {[-0.6, 0, 0.6].flatMap((z) => [0.62, 1.52].map((y) => <Window key={`${z}${y}`} w={0.36} position={[1.81, y, z]} rotation={[0, Math.PI / 2, 0]} />))}
+      <Box args={[0.9, 0.82, 0.04]} color="#8FB9CC" position={[0.2, 0.52, 1.11]} kind="glass" />
+      <Box args={[0.03, 0.82, 0.06]} color="#E9E4D8" position={[0.2, 0.52, 1.12]} />
+      <Hedge position={[-1.2, 0.1, 1.42]} w={1.1} />
       {/* ambulance */}
       <group position={[2.4, 0, 1.6]} rotation={[0, -0.4, 0]}>
         <Box args={[1.0, 0.55, 0.55]} color={WHITE} position={[0, 0.42, 0]} />
@@ -128,7 +99,7 @@ function KampaengKaeo({ r, gap = 0.9 }: { r: number; gap?: number }) {
 function GoldenChedi() {
   return (
     <group>
-      <Box args={[4.2, 0.1, 4.2]} color="#E6DCC6" position={[0, 0.05, 0]} />
+      <Box args={[4.2, 0.1, 4.2]} color="#D9CDB2" position={[0, 0.05, 0]} kind="pave" />
       <group position={[0, 0.1, 0]}>
         <ThaiChedi height={5.2} />
       </group>
@@ -164,7 +135,7 @@ function MountainTemple() {
     <group>
       <Mountain position={[-2.4, 0, -1.2]} r={1.9} h={3.6} color="#4E9E5E" />
       <Mountain position={[2.5, 0, -1.0]} r={1.7} h={3.1} color="#5BAA68" />
-      <Cyl args={[2.1, 2.5, 1.0, 12]} color="#6FB26E" position={[0, 0.5, -0.2]} />
+      <Cyl args={[2.1, 2.6, 1.0, 40]} color="#87A052" position={[0, 0.5, -0.2]} kind="grass" />
       <group position={[0, 1.0, -0.4]} scale={0.6}>
         <ThaiTemple roof="#C8443A" roofTrim="#2F855A" len={2.4} wid={1.4} tiers={3} sema={false} />
       </group>
@@ -188,7 +159,7 @@ function IsanThat({ h = 2.4 }: { h?: number }) {
       <Box args={[0.74, 0.06, 0.74]} color={RED} position={[0, 0.82, 0]} />
       <mesh position={[0, 0.85 + h * 0.3, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
         <cylinderGeometry args={[0.16, 0.46, h * 0.6, 4]} />
-        <meshStandardMaterial color={WHITE} />
+        <primitive object={surface('plaster', WHITE)} attach="material" />
       </mesh>
       <Cone args={[0.12, h * 0.35, 8]} color={T_GOLD} position={[0, 0.85 + h * 0.6 + h * 0.17, 0]} metalness={0.6} />
     </group>
@@ -214,11 +185,12 @@ function IsanTemple() {
 function NationalPark() {
   return (
     <group>
-      <Box args={[2.4, 2.2, 1.4]} color="#B3A28A" position={[-0.6, 1.1, -0.6]} rotation={[0, 0.3, 0]} />
-      <Box args={[1.6, 1.4, 1.2]} color="#A6937A" position={[0.9, 0.7, -0.9]} rotation={[0, -0.2, 0]} />
+      <Rock size={[2.7, 2.5, 1.6]} color="#B8A283" position={[-0.6, 1.0, -0.6]} rotation={[0, 0.3, 0]} seed={2} />
+      <Rock size={[1.9, 1.7, 1.4]} color="#A98F70" position={[0.95, 0.6, -0.9]} rotation={[0, -0.2, 0]} seed={5} />
+      <Rock size={[0.8, 0.6, 0.7]} color="#A98F70" position={[-2.0, 0.18, 0.2]} seed={3} />
       {/* carved hand prints */}
       {[-1.0, -0.5, 0].map((x) => (
-        <Ball key={x} r={0.12} color="#8C4B2F" position={[x, 1.4, 0.15 + x * 0.25]} scale={[1, 1.3, 0.3]} />
+        <Ball key={x} r={0.12} color="#8C4B2F" position={[x, 1.4, 0.22 + x * 0.25]} scale={[1, 1.3, 0.3]} />
       ))}
       {[[-2, 0.8], [-1.2, 1.4], [1.8, 0.7], [2.2, -0.4], [0.2, 1.6], [-2.4, -0.8]].map(([x, z], i) => (
         <Pine key={i} position={[x, 0, z]} s={0.8 + (i % 3) * 0.15} />
@@ -228,7 +200,7 @@ function NationalPark() {
         <Cyl args={[0.05, 0.05, 0.8, 6]} color="#7A4E2D" position={[-0.35, 0.4, 0]} />
         <Cyl args={[0.05, 0.05, 0.8, 6]} color="#7A4E2D" position={[0.35, 0.4, 0]} />
         <Box args={[0.95, 0.45, 0.08]} color="#A66B3F" position={[0, 0.7, 0]} />
-        <Box args={[0.75, 0.25, 0.09]} color="#FFF5DF" position={[0, 0.7, 0.01]} />
+        <Sign text="อุทยานแห่งชาติภูผายล" position={[0, 0.7, 0.05]} w={0.88} h={0.34} bg="#6E4526" fg="#FFF1C9" />
       </group>
     </group>
   );
@@ -239,7 +211,7 @@ function RockViewpoint() {
   return (
     <group>
       {[[0, 0, 2.6, 2.0, 0.3], [1.2, 0.8, 1.5, 1.3, 0.55], [-1.0, -0.7, 1.6, 1.1, 0.42], [0.4, -1.1, 1.2, 1.0, 0.7]].map(([x, z, w, d, h], i) => (
-        <Box key={i} args={[w, h, d]} color={i % 2 ? '#B9AE9C' : '#A89C88'} position={[x, h / 2, z]} rotation={[0, i * 0.4, 0]} />
+        <Rock key={i} size={[w * 1.15, h * 1.9, d * 1.15]} color={i % 2 ? '#B9A78C' : '#A8957A'} position={[x, h * 0.18, z]} rotation={[0, i * 0.4, 0]} seed={i + 2} />
       ))}
       {/* deck */}
       <group position={[0.4, 0.7, -1.1]}>
@@ -252,8 +224,9 @@ function RockViewpoint() {
         <Cyl args={[0.03, 0.03, 0.5, 6]} color="#555" position={[0, 0.3, 0]} />
         <Cyl args={[0.07, 0.05, 0.45, 10]} color="#2F855A" position={[0, 0.6, -0.1]} rotation={[1.2, 0, 0]} />
       </group>
-      <Ball r={0.35} color="#F5D76E" position={[-1.6, 0.25, 0.9]} scale={[1, 0.5, 1]} />
-      <Ball r={0.25} color="#E8A0BF" position={[1.6, 0.18, 1.0]} scale={[1, 0.5, 1]} />
+      <Rock size={[0.8, 0.5, 0.7]} position={[-1.7, 0.12, 0.9]} color="#B9A78C" seed={7} />
+      <Tree position={[-1.9, 0, -0.5]} s={0.8} />
+      <Pine position={[1.9, 0, -0.9]} s={0.8} />
     </group>
   );
 }
@@ -275,15 +248,24 @@ function PhuHaeng() {
 
 function Lake({ r, children }: { r: number; children?: ReactNode }) {
   const mat = useWaterMaterial('lake');
+  const shore = useMemo(() => {
+    const q = rand(Math.round(r * 10));
+    return Array.from({ length: 60 }, () => {
+      const a = q() * 6.28;
+      const d = r + (q() - 0.35) * 0.4;
+      return { x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.05 + q() * q() * 0.16, r: q() };
+    });
+  }, [r]);
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
-        <circleGeometry args={[r + 0.35, 40]} />
-        <meshStandardMaterial color="#D9C38F" />
+        <circleGeometry args={[r + 0.32, 56]} />
+        <primitive object={surface('soil', '#C9B283')} attach="material" />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} material={mat}>
-        <circleGeometry args={[r, 40]} />
+        <circleGeometry args={[r, 56]} />
       </mesh>
+      <Pebbles points={shore} />
       {children}
     </group>
   );
@@ -332,8 +314,15 @@ function DistrictOffice() {
         <Cyl key={x} args={[0.1, 0.1, 1.5, 10]} color={WHITE} position={[x, 1.05, 0.85]} />
       ))}
       <Box args={[3.4, 0.15, 2.0]} color="#C9B79C" position={[0, 1.95, 0.05]} />
-      <GableRoof w={2.0} d={3.2} h={0.8} color="#B84A2E" position={[0, 2.02, 0.05]} chofa={GOLD} />
-      <Box args={[1.0, 0.35, 0.05]} color={GOLD} position={[0, 2.25, 1.06]} metalness={0.5} />
+      <GableRoof w={2.5} d={3.7} h={0.95} color="#A8452C" position={[0, 2.02, 0.05]} chofa={GOLD} />
+      {[-1.2, -0.62, 0.62, 1.2].map((x) => (
+        <Window key={x} w={0.34} h={0.55} position={[x, 1.2, 0.71]} />
+      ))}
+      <Box args={[0.62, 1.0, 0.04]} color="#7A4E2D" position={[0, 0.82, 0.71]} />
+      <Sign text="ที่ว่าการอำเภอนาแก" position={[0, 1.72, 1.08]} w={1.9} h={0.26} bg="#5A2A1C" fg="#F4CF76" border="#C9973A" />
+      {[-1.5, 1.5].map((x) => (
+        <Hedge key={x} position={[x, 0, 1.35]} w={0.9} />
+      ))}
       <Flag position={[0, 0, 2.0]} colors={THAI_FLAG} height={2.8} />
     </group>
   );
@@ -347,7 +336,7 @@ function PeaceMemorial() {
       <Box args={[0.7, 0.4, 0.7]} color="#BDB5A6" position={[0, 0.62, 0]} />
       <mesh position={[0, 2.0, 0]} castShadow>
         <cylinderGeometry args={[0.12, 0.32, 2.5, 4]} />
-        <meshStandardMaterial color="#F2EEE6" roughness={0.4} />
+        <primitive object={surface('plaster', '#F2EEE6')} attach="material" />
       </mesh>
       <Cone args={[0.13, 0.35, 4]} color={GOLD} position={[0, 3.42, 0]} metalness={0.6} />
       {/* wreath */}
@@ -369,19 +358,34 @@ function Market() {
   const stalls: [number, number, string][] = [[-1.4, 0, '#E05A5A'], [0, 0.2, '#FFC857'], [1.4, 0, '#6FB6DB'], [-0.7, 1.4, '#48A673'], [0.8, 1.5, '#E8A0BF']];
   return (
     <group>
-      <Box args={[4.2, 0.08, 3.4]} color="#D9CBB0" position={[0, 0.04, 0.6]} />
+      <Sign text="ตลาดสดนาแก" position={[0, 1.78, -0.5]} w={1.7} h={0.34} bg="#22643F" fg="#FFF1C9" border="#E0B04A" />
+      {[-0.75, 0.75].map((x) => (
+        <Cyl key={x} args={[0.035, 0.04, 1.75, 10]} color="#7A4E2D" position={[x, 0.87, -0.53]} />
+      ))}
+      <Box args={[4.2, 0.08, 3.4]} color="#CDBF9F" position={[0, 0.04, 0.6]} kind="pave" />
       {stalls.map(([x, z, c], i) => (
         <group key={i} position={[x, 0, z]}>
           <Box args={[1.0, 0.45, 0.7]} color="#A66B3F" position={[0, 0.3, 0]} />
           {[-0.45, 0.45].map((px) => (
             <Cyl key={px} args={[0.03, 0.03, 1.3, 6]} color="#ddd" position={[px, 0.65, -0.3]} />
           ))}
-          <mesh position={[0, 1.3, 0]} rotation={[0.25, 0, 0]} castShadow>
-            <boxGeometry args={[1.2, 0.06, 1.0]} />
-            <meshStandardMaterial color={c} />
-          </mesh>
-          {[-0.28, 0, 0.28].map((fx, k) => (
-            <Ball key={fx} r={0.1} color={['#F08C3C', '#7CC96E', '#E05A5A'][(k + i) % 3]} position={[fx, 0.6, 0.05]} />
+          {/* striped awning with a scalloped edge */}
+          <group position={[0, 1.3, 0]} rotation={[0.25, 0, 0]}>
+            {Array.from({ length: 8 }, (_, k) => (
+              <group key={k} position={[-0.525 + k * 0.15, 0, 0]}>
+                <Box args={[0.15, 0.03, 1.0]} color={k % 2 ? '#F7F1E3' : c} roughness={0.9} kind="smooth" />
+                <Cyl args={[0.075, 0.075, 0.02, 14]} color={k % 2 ? '#F7F1E3' : c} position={[0, -0.02, 0.5]} rotation={[Math.PI / 2, 0, 0]} kind="smooth" />
+              </group>
+            ))}
+          </group>
+          {/* baskets heaped with fruit and vegetables */}
+          {[-0.32, 0, 0.32].map((bx, b) => (
+            <group key={bx} position={[bx, 0.55, 0.1]}>
+              <Cyl args={[0.15, 0.11, 0.1, 18]} color="#A87B45" kind="wood" />
+              {Array.from({ length: 9 }, (_, k) => (
+                <Ball key={k} r={0.047} color={['#E8872B', '#6E9E3C', '#C93B32', '#E3BE3A', '#8E4A86'][(b + i) % 5]} roughness={0.4} position={[Math.cos(k * 2.4) * 0.085 * (k < 6 ? 1 : 0.4), 0.075 + (k < 6 ? 0 : 0.055), Math.sin(k * 2.4) * 0.085 * (k < 6 ? 1 : 0.4)]} />
+              ))}
+            </group>
           ))}
         </group>
       ))}
@@ -392,21 +396,6 @@ function Market() {
 }
 
 // 12 ─ Wat Sri Champa (frangipani trees)
-function Frangipani({ position }: { position: [number, number, number] }) {
-  return (
-    <Sway position={position} amount={0.04} phase={position[0]}>
-      <Cyl args={[0.08, 0.12, 0.8, 8]} color="#9B7B5F" position={[0, 0.4, 0]} />
-      {[[-0.3, 0], [0.3, 0.1], [0, -0.3]].map(([x, z], i) => (
-        <group key={i}>
-          <Ball r={0.36} color="#4E9E5E" position={[x, 1.0, z]} />
-          {[0, 1, 2].map((k) => (
-            <Ball key={k} r={0.07} color="#FFFDF5" emissive="#FFE9A8" emissiveIntensity={0.2} position={[x + Math.cos(k * 2.1) * 0.25, 1.25, z + Math.sin(k * 2.1) * 0.25]} />
-          ))}
-        </group>
-      ))}
-    </Sway>
-  );
-}
 function WatSriChampa() {
   return (
     <group>
@@ -487,8 +476,10 @@ function PostOffice() {
       <Box args={[2.8, 0.1, 2.0]} color="#F3E3BC" position={[0, 1.87, 0]} />
       <Box args={[0.6, 0.85, 0.05]} color="#B5651D" position={[0, 0.43, 0.91]} />
       {[-0.85, 0.85].map((x) => (
-        <Box key={x} args={[0.5, 0.45, 0.05]} color="#A7D8F0" position={[x, 0.95, 0.91]} />
+        <Window key={x} w={0.5} position={[x, 0.95, 0.91]} />
       ))}
+      <Sign text="ไปรษณีย์นาแก" position={[0, 1.28, 0.93]} w={1.15} h={0.2} bg="#FFFFFF" fg="#C22A30" />
+      <Hedge position={[-1.0, 0, 1.1]} w={0.6} />
       {/* envelope logo */}
       <Box args={[0.6, 0.38, 0.05]} color={WHITE} position={[0, 1.65, 0.97]} />
       <mesh position={[0, 1.7, 1.0]} rotation={[0, 0, Math.PI]}>
@@ -542,10 +533,12 @@ function PoliceStation() {
         <cylinderGeometry args={[0.12, 0.12, 0.2, 12]} />
         <meshStandardMaterial ref={light} color="#3B82F6" emissive="#3B82F6" emissiveIntensity={1.4} />
       </mesh>
-      <Box args={[1.6, 0.3, 0.05]} color="#2D3A66" position={[-0.4, 1.35, 0.91]} />
+      <Sign text="สถานีตำรวจภูธรนาแก" position={[-0.35, 1.36, 0.93]} w={1.75} h={0.27} bg="#6B2A22" fg="#F4CF76" border="#C9973A" />
+      <Window w={0.4} position={[0.7, 2.32, 0.51]} />
+      <Hedge position={[0.95, 0, 1.12]} w={0.9} />
       <Box args={[0.6, 0.85, 0.05]} color="#5A3E2B" position={[-0.4, 0.43, 0.91]} />
       {[0.6, 1.2].map((x) => (
-        <Box key={x} args={[0.4, 0.4, 0.05]} color="#A7D8F0" position={[x, 0.95, 0.91]} />
+        <Window key={x} w={0.36} position={[x, 0.95, 0.91]} />
       ))}
       <Flag position={[-1.9, 0, 1.0]} colors={THAI_FLAG} height={2.4} phase={2} />
     </group>
@@ -573,7 +566,10 @@ function DevUnit() {
         <Cyl args={[0.45, 0.45, 0.6, 14]} color="#6FB6DB" position={[0, 1.9, 0]} />
         <Cone args={[0.5, 0.3, 14]} color="#4A8BB0" position={[0, 2.35, 0]} />
       </group>
-      <Box args={[0.7, 0.35, 0.05]} color="#FFC857" position={[-0.6, 0.75, 0.26]} />
+      <Sign text="หน่วยพัฒนาการเคลื่อนที่ 22" position={[-0.6, 0.86, 0.27]} w={1.7} h={0.24} bg="#3F4A2A" fg="#F6D77A" />
+      <Window w={0.36} position={[-1.4, 0.5, 0.26]} />
+      <Window w={0.36} position={[0.2, 0.5, 0.26]} />
+      <Box args={[0.42, 0.66, 0.05]} color="#5E4630" position={[-0.6, 0.33, 0.25]} />
       <Flag position={[-2.2, 0, 0.8]} colors={THAI_FLAG} height={2.2} phase={0.7} />
     </group>
   );
@@ -583,15 +579,16 @@ function DevUnit() {
 function CaveMountain() {
   return (
     <group>
-      <Mountain position={[0, 0, -0.4]} r={2.4} h={3.6} color="#7A9E6A" rock="#A89C88" />
+      <Mountain position={[0, 0, -0.4]} r={2.4} h={3.6} color="#7A9E6A" clearFront />
       <Mountain position={[2.0, 0, -0.2]} r={1.3} h={2.2} color="#86AA74" />
+      <Rock size={[1.9, 1.5, 0.9]} color="#A08A6E" position={[0, 0.55, 1.12]} seed={4} />
       {/* cave mouth */}
-      <mesh position={[0, 0.65, 1.55]} rotation={[-0.3, 0, 0]}>
-        <circleGeometry args={[0.65, 20, 0, Math.PI]} />
+      <mesh position={[0, 0.02, 1.68]}>
+        <circleGeometry args={[0.6, 32, 0, Math.PI]} />
         <meshStandardMaterial color="#2B2420" />
       </mesh>
       {/* Buddha (glowing) */}
-      <group position={[0, 0.05, 1.75]}>
+      <group position={[0, 0.02, 1.9]}>
         <Box args={[0.55, 0.15, 0.35]} color={GOLD} position={[0, 0.08, 0]} metalness={0.6} />
         <Ball r={0.22} color={GOLD} position={[0, 0.3, 0]} scale={[1.2, 0.8, 0.9]} metalness={0.6} emissive="#FFB300" emissiveIntensity={0.35} />
         <Ball r={0.15} color={GOLD} position={[0, 0.55, 0]} metalness={0.6} emissive="#FFB300" emissiveIntensity={0.35} />
@@ -616,7 +613,8 @@ function FinalChedi() {
     <group>
       <Box args={[4.6, 0.3, 4.6]} color="#E6DCC6" position={[0, 0.15, 0]} />
       <Box args={[4.0, 0.3, 4.0]} color={WHITE} position={[0, 0.45, 0]} />
-      <Box args={[4.05, 0.06, 4.05]} color={T_GOLD} position={[0, 0.62, 0]} metalness={0.6} />
+      <Box args={[4.05, 0.05, 4.05]} color={T_GOLD} position={[0, 0.58, 0]} metalness={0.6} />
+      <Box args={[3.94, 0.04, 3.94]} color="#EDE6D6" position={[0, 0.605, 0]} kind="pave" />
       <group position={[0, 0.6, 0]}>
         <ThaiChedi height={6.2} color={WHITE} metal={false} accent={T_GOLD} />
       </group>
@@ -647,7 +645,7 @@ export const LANDMARKS = [
   WatThanonTan, PoliceStation, DevUnit, CaveMountain, FinalChedi,
 ];
 
-export { Tree, Pine, Mountain, GoldenChedi, Hospital };
+export { Tree, Pine, Mountain, SugarPalm, GoldenChedi, Hospital };
 
 /** Named access for scenes that compose landmarks freely (e.g. the cover page). */
 export const LANDMARKS_BY_NAME = { Hospital, GoldenChedi, CityPillar, IsanTemple, PhuHaeng, DistrictOffice, Market, FinalChedi };

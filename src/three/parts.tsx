@@ -3,6 +3,8 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
+import { DistantPeak, SoftCloud } from './nature';
+import { NOISE, guessKind, surface, type SurfaceKind } from './surface';
 
 type V3 = [number, number, number];
 
@@ -17,20 +19,12 @@ interface P {
   roughness?: number;
   opacity?: number;
   shadow?: boolean;
+  /** Surface texture; chosen from the colour when omitted. */
+  kind?: SurfaceKind;
 }
 
-function Mat({ color, emissive, emissiveIntensity, metalness = 0, roughness = 0.65, opacity }: P) {
-  return (
-    <meshStandardMaterial
-      color={color}
-      emissive={emissive ?? '#000000'}
-      emissiveIntensity={emissiveIntensity ?? 0}
-      metalness={metalness}
-      roughness={roughness}
-      transparent={opacity !== undefined}
-      opacity={opacity ?? 1}
-    />
-  );
+function Mat({ color, emissive, emissiveIntensity, metalness = 0, roughness, opacity, kind }: P) {
+  return <primitive object={surface(kind ?? guessKind(color, metalness), color, { emissive, emissiveIntensity, opacity, ...(metalness ? {} : { roughness }) })} attach="material" />;
 }
 
 export function Box({ args, shadow = true, ...p }: P & { args: V3 }) {
@@ -85,7 +79,7 @@ export function GableRoof({ w, d, h, color, position = [0, 0, 0], chofa = '#FFC8
     <group position={position}>
       {Array.from({ length: tiers }).map((_, i) => (
         <mesh key={i} geometry={geo} castShadow receiveShadow position={[0, i * h * 0.45, 0]} scale={[1 - i * 0.18, 1, 1 - i * 0.15]} rotation={[0, Math.PI / 2, 0]}>
-          <meshStandardMaterial color={i % 2 ? shade(color, -0.15) : color} roughness={0.6} />
+          <primitive object={surface('roof', i % 2 ? shade(color, -0.1) : color)} attach="material" />
         </mesh>
       ))}
       {chofa && (
@@ -203,30 +197,36 @@ export function useWaterMaterial(mode: 'river' | 'lake' | 'fall') {
       new THREE.ShaderMaterial({
         transparent: true,
         uniforms: { uTime: { value: 0 }, uMode: { value: mode === 'river' ? 0 : mode === 'lake' ? 1 : 2 } },
-        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: `
-          uniform float uTime; uniform float uMode; varying vec2 vUv;
+          uniform float uTime; uniform float uMode; varying vec2 vUv; varying vec3 vW;
+          ${NOISE}
+          float waves(vec2 q){ return fbm(vec3(q*1.6, uTime*.35)) + .5*fbm(vec3(q*4.2+3., uTime*.6)); }
           void main(){
-            vec3 deep = vec3(0.30,0.62,0.86); vec3 light = vec3(0.70,0.89,0.98);
-            float f;
-            if (uMode < 0.5) {
-              float a = sin(vUv.x*55.0 - uTime*2.6 + sin(vUv.y*9.0)*1.5);
-              float b = sin(vUv.x*23.0 - uTime*1.7 + vUv.y*6.0);
-              f = smoothstep(0.82,1.0,a*0.5+0.5) * 0.7 + smoothstep(0.9,1.0,b*0.5+0.5)*0.5;
-              float edge = smoothstep(0.0,0.12,vUv.y) * smoothstep(1.0,0.88,vUv.y);
-              vec3 c = mix(light, mix(deep, light, f), edge);
-              gl_FragColor = vec4(c, 0.93);
-            } else if (uMode < 1.5) {
-              float d = distance(vUv, vec2(0.5));
-              float r = sin(d*48.0 - uTime*1.8);
-              f = smoothstep(0.86,1.0,r*0.5+0.5) * (1.0 - d*1.6);
-              vec3 c = mix(deep, light, clamp(f + d*0.7, 0.0, 1.0));
-              gl_FragColor = vec4(c, 0.92);
+            if (uMode > 1.5) {
+              // falling water: streaks stretched along the drop, breaking into spray
+              float s = fbm(vec3(vUv.x*16., vUv.y*3.2 + uTime*2.6, 1.)); float t = fbm(vec3(vUv.x*34., vUv.y*6. + uTime*4.4, 5.));
+              float white = smoothstep(.34,.72, s*.6+t*.5);
+              float edge = smoothstep(0.,.14,vUv.x)*smoothstep(1.,.86,vUv.x);
+              gl_FragColor = vec4(mix(vec3(.50,.70,.76), vec3(.97,.99,1.), white), (.55+.45*white)*smoothstep(.0,.5,edge+s*.4));
             } else {
-              float a = sin(vUv.y*30.0 + uTime*9.0 + sin(vUv.x*20.0)*2.0);
-              f = smoothstep(0.4,1.0,a*0.5+0.5);
-              vec3 c = mix(vec3(0.62,0.85,0.97), vec3(0.97,1.0,1.0), f);
-              gl_FragColor = vec4(c, 0.88);
+              float edge = uMode < .5 ? min(vUv.y, 1.-vUv.y)*2. : 1. - distance(vUv, vec2(.5))*2.;
+              vec2 flow = uMode < .5 ? vec2(-uTime*.10, uTime*.55) : vec2(uTime*.05, uTime*.03);
+              vec2 q = vW.xz + flow;
+              float e = .06; float w0 = waves(q);
+              vec3 n = normalize(vec3((w0-waves(q+vec2(e,0.)))*1.5, 1., (w0-waves(q+vec2(0.,e)))*1.5));
+              vec3 V = normalize(cameraPosition - vW);
+              float fres = .06 + .94*pow(1.-max(dot(n,V),0.), 4.);
+              vec3 R = reflect(-V, n);
+              vec3 sky = mix(vec3(.86,.92,.95), vec3(.36,.62,.86), smoothstep(0.,.8,R.y));
+              vec3 deep = vec3(.05,.24,.29); vec3 shallow = vec3(.36,.56,.46);
+              vec3 body = mix(shallow, deep, smoothstep(.0,.55,edge));
+              vec3 c = mix(body, sky, clamp(fres*1.1+.12,0.,1.));
+              vec3 L = normalize(vec3(.55,.8,.35));
+              c += vec3(1.,.95,.82)*pow(max(dot(R,L),0.), 140.)*1.4;
+              float foam = smoothstep(.16,.0,edge + (w0-.7)*.22);
+              c = mix(c, vec3(.93,.96,.94), foam*.7);
+              gl_FragColor = vec4(c, mix(.72,.95,smoothstep(0.,.3,edge)));
             }
           }`,
       }),
@@ -327,28 +327,9 @@ export function Sun({ position = [0, 0, 0], size = 3, overlay = false }: { posit
   );
 }
 
-/** Puffy sky-blue cloud: light blue-white tops, deeper sky-blue undersides. */
+/** Soft cumulus cloud. */
 export function BlueCloud({ scale = 1 }: { scale?: number }) {
-  const puffs: [number, number, number, number, string][] = [
-    [0, 0.15, 0, 1.25, '#DDF1FD'],
-    [1.15, -0.1, 0.15, 0.95, '#C6E7FA'],
-    [-1.15, -0.15, 0, 0.9, '#C6E7FA'],
-    [0.45, 0.65, -0.15, 0.85, '#EAF7FF'],
-    [-0.5, 0.5, 0.25, 0.7, '#E4F4FE'],
-    [0.2, -0.45, 0.1, 1.0, '#A7D8F0'],
-    [-0.9, -0.55, 0, 0.7, '#8DCBEB'],
-    [1.0, -0.55, 0, 0.65, '#8DCBEB'],
-  ];
-  return (
-    <group scale={scale}>
-      {puffs.map(([x, y, z, r, c], i) => (
-        <mesh key={i} position={[x, y, z]}>
-          <sphereGeometry args={[r, 18, 14]} />
-          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.45} roughness={1} />
-        </mesh>
-      ))}
-    </group>
-  );
+  return <SoftCloud scale={scale} />;
 }
 
 /** Keeps the sun at a fixed spot on screen (normalised device coords), however the camera moves. */
@@ -380,16 +361,7 @@ export function MountainRange({ radius, count, yBase, minH, maxH, color, peak, s
   return (
     <group>
       {peaks.map((p, i) => (
-        <group key={i} position={[p.x, yBase, p.z]} rotation={[0, p.rot, 0]}>
-          <mesh position={[0, p.h / 2, 0]}>
-            <coneGeometry args={[p.w, p.h, p.seg]} />
-            <meshStandardMaterial color={color} flatShading roughness={1} />
-          </mesh>
-          <mesh position={[0, p.h * 0.84, 0]}>
-            <coneGeometry args={[p.w * 0.33, p.h * 0.32, p.seg]} />
-            <meshStandardMaterial color={peak} flatShading roughness={1} />
-          </mesh>
-        </group>
+        <DistantPeak key={i} position={[p.x, yBase, p.z]} w={p.w} h={p.h} color={i % 3 ? color : peak} seed={i * 5 + seed} />
       ))}
     </group>
   );

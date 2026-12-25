@@ -126,14 +126,14 @@ export function MapScreen({ view }: { view: PatientView }) {
           {hudOpen && (<>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-cream px-2 py-1.5" data-tip="คะแนน Barthel ADL จริงจากการประเมินล่าสุด – ใช้กำหนดตำแหน่งด่าน">
-              <div className="text-[11px] text-stone-500">ADL ปัจจุบัน (คลินิก)</div>
+              <div className="text-xs text-stone-500">ADL ปัจจุบัน (คลินิก)</div>
               <div className="font-display text-xl text-forest">
                 {current ?? '–'}
                 <span className="text-xs text-stone-400">/20</span>
               </div>
             </div>
             <div className="rounded-xl bg-cream px-2 py-1.5" data-tip="เหรียญจากการบันทึกผลประเมิน ครั้งละ 1 เหรียญ (ไม่ขึ้นกับคะแนน)">
-              <div className="text-[11px] text-stone-500">เหรียญทอง (เกม)</div>
+              <div className="text-xs text-stone-500">เหรียญทอง (เกม)</div>
               <div className="font-display text-xl text-brown flex items-center gap-1">
                 <CoinIcon size={18} n="" spin /> {view.reward.earnedCoins}
                 <span className="text-xs text-stone-400">/{MAX_ROUNDS}</span>

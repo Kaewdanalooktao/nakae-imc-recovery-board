@@ -14,6 +14,7 @@ import { AchievementsScreen } from './screens/AchievementsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ReportScreen } from './screens/ReportScreen';
+import { AccountScreen } from './screens/AccountScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
 function PatientRoutes({ route }: { route: string[] }) {
@@ -81,6 +82,13 @@ export default function App() {
       page = (
         <Layout route={route}>
           <ReportScreen />
+        </Layout>
+      );
+      break;
+    case 'account':
+      page = (
+        <Layout route={route}>
+          <AccountScreen />
         </Layout>
       );
       break;

@@ -116,15 +116,15 @@ export function PatientsScreen() {
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-cream p-2">
-                  <div className="text-[11px] text-stone-500">ADL ล่าสุด</div>
+                  <div className="text-xs text-stone-500">ADL ล่าสุด</div>
                   <div className="font-display text-2xl text-forest">{v.patient.currentADL ?? '–'}<span className="text-sm text-stone-400">/20</span></div>
                 </div>
                 <div className="rounded-xl bg-cream p-2">
-                  <div className="text-[11px] text-stone-500">ประเมินแล้ว</div>
+                  <div className="text-xs text-stone-500">ประเมินแล้ว</div>
                   <div className="font-display text-2xl text-forest">{v.assessments.length}<span className="text-sm text-stone-400">/{MAX_ROUNDS}</span></div>
                 </div>
                 <div className="rounded-xl bg-cream p-2 flex flex-col items-center">
-                  <div className="text-[11px] text-stone-500">เหรียญ</div>
+                  <div className="text-xs text-stone-500">เหรียญ</div>
                   <div className="flex items-center gap-1 font-display text-2xl text-brown">
                     <CoinIcon size={20} n="" /> {v.reward.earnedCoins}
                   </div>

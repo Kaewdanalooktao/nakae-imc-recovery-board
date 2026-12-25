@@ -17,7 +17,7 @@ npm run build    # production build -> dist/
 |---|---|
 | `src/clinical/` | Barthel ADL 10 ข้อ, การคำนวณ, เกณฑ์แปลผล (pure logic – ไม่มีโค้ดเกม) |
 | `src/data/operations.ts` | กฎข้อมูลทั้งหมด: validation, 20 rounds, revision history, audit log |
-| `src/data/repository.ts` | ชั้นจัดเก็บ (LocalStorage) – เปลี่ยนเป็น Supabase ได้ ดู `docs/supabase-schema.sql` |
+| `src/data/repository.ts` | ชั้นจัดเก็บในเครื่อง · `src/data/cloud.ts` ซิงก์กับ Supabase เมื่อเข้าสู่ระบบ ดู `docs/supabase-schema.sql` |
 | `src/game/` | 21 ด่าน, ตัวละคร, เหรียญ/Achievement/Level (คำนวณจากจำนวนครั้งที่ประเมินเท่านั้น) |
 | `src/three/` | ฉาก 3D (React Three Fiber): แผนที่, landmark 21 แบบ, ตัวละคร chibi + อุปกรณ์ช่วยเดิน |
 | `src/screens/` | หน้าจอทั้งหมด |
@@ -28,3 +28,9 @@ npm run build    # production build -> dist/
 - ระบบไม่สร้าง/เพิ่มคะแนนอัตโนมัติ ไม่มีข้อมูลตัวอย่างปลอม
 - แก้ไขผลเก่าต้องระบุเหตุผล และเก็บค่าเดิมไว้ในประวัติ · ลบได้เฉพาะครั้งล่าสุด (บันทึก audit)
 - เกณฑ์แปลผลปรับได้ในหน้าตั้งค่า พร้อมประวัติเวอร์ชัน
+
+## ฐานข้อมูล
+เข้าสู่ระบบด้วยบัญชีเจ้าหน้าที่ที่อยู่ในตาราง `imcboard_staff` เพื่อบันทึกลงฐานข้อมูลกลาง หากไม่เข้าสู่ระบบ ข้อมูลอยู่ในเครื่องเท่านั้น ใช้รหัสผู้ป่วยแทนชื่อจริงเสมอ
+
+## เผยแพร่
+`main` คือซอร์สโค้ด ส่วน `gh-pages` คือผลลัพธ์จาก `npm run build` สำหรับ GitHub Pages

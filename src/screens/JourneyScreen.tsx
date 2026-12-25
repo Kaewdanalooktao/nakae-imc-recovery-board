@@ -181,7 +181,7 @@ export function JourneyScreen({ view }: { view: PatientView }) {
                 data-tip={a ? `ครั้งที่ ${i + 1}: ADL ${a.totalScore} (${formatThaiDate(a.assessmentDate)})` : `ครั้งที่ ${i + 1}: ยังไม่ได้รับ`}
               >
                 <CoinIcon size={44} n={i + 1} empty={!a} spin={!!a && i === list.length - 1} />
-                <span className="text-[11px] text-stone-500 h-4">{a ? `ADL ${a.totalScore}` : ''}</span>
+                <span className="text-xs text-stone-500 h-4">{a ? `ADL ${a.totalScore}` : ''}</span>
               </button>
             );
           })}

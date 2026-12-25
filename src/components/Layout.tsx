@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Cloud, CloudOff, LogIn, RefreshCw } from 'lucide-react';
 import { Award, BarChart3, ClipboardList, Coins, FileText, Home, Map, Settings, User, Users } from 'lucide-react';
 import { navigate, useStore } from '../data/store';
 
@@ -14,6 +15,20 @@ export function Logo({ size = 40 }: { size?: number }) {
         <circle cx="32" cy="30" r="7" fill="#FFF5DF" />
       </svg>
     </div>
+  );
+}
+
+/** Where the records are being kept, always visible. */
+function CloudChip() {
+  const { cloud } = useStore();
+  const off = cloud.status === 'offline';
+  const busy = cloud.status === 'saving' || cloud.status === 'connecting';
+  const text = !cloud.email ? 'เข้าสู่ระบบ' : off ? `รอส่ง ${cloud.waiting}` : busy ? 'กำลังบันทึก' : 'บันทึกแล้ว';
+  const Icon = !cloud.email ? LogIn : off ? CloudOff : busy ? RefreshCw : Cloud;
+  return (
+    <button onClick={() => navigate('/account')} className={`btn btn-sm shrink-0 border ${off ? 'border-gold-dark bg-gold/30 text-brown-dark' : 'border-mint bg-white text-forest'}`} aria-label={`ฐานข้อมูล: ${text}`}>
+      <Icon size={17} className={busy ? 'animate-spin' : ''} /> {text}
+    </button>
   );
 }
 
@@ -45,8 +60,8 @@ export function Layout({ route, children, fullBleed = false }: { route: string[]
           <button onClick={() => navigate('/')} className="flex items-center gap-2.5 min-w-0 text-left" data-tip="กลับหน้าแรก">
             <Logo />
             <div className="min-w-0 leading-tight">
-              <div className="font-display text-forest-dark text-[15px] sm:text-base tracking-wide truncate">{PRODUCT_EN}</div>
-              <div className="text-[12px] sm:text-[13px] text-brown truncate">{PRODUCT_TH}</div>
+              <div className="font-display text-forest-dark text-base truncate">{PRODUCT_EN}</div>
+              <div className="text-xs sm:text-sm text-brown truncate">{PRODUCT_TH}</div>
             </div>
           </button>
           <nav className="ml-auto hidden md:flex items-center gap-1.5">
@@ -59,6 +74,7 @@ export function Layout({ route, children, fullBleed = false }: { route: string[]
               );
             })}
           </nav>
+          <div className="ml-auto md:ml-0"><CloudChip /></div>
         </div>
         {patient && (
           <div className="border-t border-cream-dark bg-white/70">
@@ -84,11 +100,11 @@ export function Layout({ route, children, fullBleed = false }: { route: string[]
         </footer>
       )}
       <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-cream-dark grid grid-cols-5" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <button onClick={() => navigate('/')} className={`flex flex-col items-center py-2 text-[11px] ${route.length === 0 ? 'text-forest' : 'text-stone-500'}`}>
+        <button onClick={() => navigate('/')} className={`flex flex-col items-center py-2 text-xs ${route.length === 0 ? 'text-forest' : 'text-stone-500'}`}>
           <Home size={20} /> หน้าแรก
         </button>
         {MAIN.map((m) => (
-          <button key={m.path} onClick={() => navigate(m.path)} className={`flex flex-col items-center py-2 text-[11px] ${m.match.includes(route[0]) ? 'text-forest font-semibold' : 'text-stone-500'}`}>
+          <button key={m.path} onClick={() => navigate(m.path)} className={`flex flex-col items-center py-2 text-xs ${m.match.includes(route[0]) ? 'text-forest font-semibold' : 'text-stone-500'}`}>
             <m.icon size={20} /> {m.label}
           </button>
         ))}

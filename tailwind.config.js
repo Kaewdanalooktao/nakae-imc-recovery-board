@@ -11,9 +11,10 @@ export default {
         sky: { DEFAULT: '#A7D8F0', dark: '#6FB6DB' },
         brown: { DEFAULT: '#A66B3F', dark: '#7D4D2A' },
       },
+      fontSize: { xs: ['0.82rem', '1.5'], sm: ['0.92rem', '1.6'] },
       fontFamily: {
-        display: ['Prompt', 'system-ui', 'sans-serif'],
-        sans: ['"IBM Plex Sans Thai"', 'Sarabun', 'system-ui', 'sans-serif'],
+        display: ['Mitr', '"IBM Plex Sans Thai Looped"', 'system-ui', 'sans-serif'],
+        sans: ['"IBM Plex Sans Thai Looped"', 'Sarabun', 'system-ui', 'sans-serif'],
       },
     },
   },

@@ -6,6 +6,7 @@
 // Orientation: the main façade faces +Z.
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { guessKind, surface, type SurfaceKind } from '../surface';
 
 export const T_GOLD = '#E9B640';
 export const T_GOLD_DARK = '#B8862A';
@@ -14,8 +15,8 @@ export const T_RED = '#B83A2E';
 
 type V3 = [number, number, number];
 
-function M({ color, metal = false }: { color: string; metal?: boolean }) {
-  return <meshStandardMaterial color={color} roughness={metal ? 0.3 : 0.6} metalness={metal ? 0.55 : 0} />;
+function M({ color, metal = false, kind }: { color: string; metal?: boolean; kind?: SurfaceKind }) {
+  return <primitive object={surface(metal ? 'gold' : kind ?? guessKind(color), color)} attach="material" />;
 }
 
 function Bx({ args, position, rotation, color, metal }: { args: V3; position?: V3; rotation?: V3; color: string; metal?: boolean }) {
@@ -77,7 +78,7 @@ function RoofTier({ w, h, l, y, color, trim, apexChofa, teeth }: { w: number; h:
   return (
     <group position={[0, y, 0]}>
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial color={color} roughness={0.55} />
+        <M color={color} kind="roof" />
       </mesh>
       {/* eave trims */}
       {[-1, 1].map((sx) => (
@@ -137,7 +138,7 @@ export function ThaiRoof({ w, l, y, color, trim, tiers = 3 }: { w: number; l: nu
     <group>
       {/* side eave skirt (pitch break) */}
       <mesh geometry={skirt} position={[0, y, 0]} castShadow>
-        <meshStandardMaterial color={trim} roughness={0.55} />
+        <M color={trim} kind="roof" />
       </mesh>
       {Array.from({ length: tiers }).map((_, k) => (
         <RoofTier
@@ -303,10 +304,10 @@ export function ThaiChedi({ color = T_GOLD, metal = true, height = 5, accent = T
       [0.95, 0], [0.95, 0.12], [0.85, 0.14], [0.85, 0.26], [0.76, 0.28], [0.76, 0.38],
       [0.82, 0.42], [0.84, 0.6], [0.8, 0.85], [0.7, 1.1], [0.55, 1.32], [0.35, 1.48], [0.12, 1.55], [0, 1.56],
     ].map(([r, y]) => new THREE.Vector2(r, y));
-    return new THREE.LatheGeometry(pts, 32);
+    return new THREE.LatheGeometry(pts, 56);
   }, []);
-  const mat = <meshStandardMaterial color={color} roughness={metal ? 0.28 : 0.5} metalness={metal ? 0.6 : 0} />;
-  const acc = <meshStandardMaterial color={accent} roughness={0.3} metalness={0.6} />;
+  const mat = <M color={color} metal={metal} />;
+  const acc = <M color={accent} metal />;
   return (
     <group scale={s}>
       {/* redented square base */}
@@ -368,7 +369,8 @@ export function Mondop({ roof = T_RED, size = 2 }: { roof?: string; size?: numbe
     <group>
       <Bx args={[size + 0.6, 0.2, size + 0.6]} position={[0, 0.1, 0]} color="#E6DCC6" />
       <Bx args={[size + 0.4, 0.16, size + 0.4]} position={[0, 0.28, 0]} color={T_WHITE} />
-      <Bx args={[size + 0.42, 0.05, size + 0.42]} position={[0, 0.34, 0]} color={T_RED} />
+      <Bx args={[size + 0.42, 0.05, size + 0.42]} position={[0, 0.32, 0]} color={T_RED} />
+      <Bx args={[size + 0.34, 0.04, size + 0.34]} position={[0, 0.35, 0]} color="#EDE6D6" />
       {[[-half, -half], [half, -half], [-half, half], [half, half], [0, half], [0, -half], [half, 0], [-half, 0]].map(([x, z]) => (
         <LotusColumn key={`${x}${z}`} position={[x, 0.36, z]} h={1.3} />
       ))}
@@ -381,7 +383,7 @@ export function Mondop({ roof = T_RED, size = 2 }: { roof?: string; size?: numbe
           <group key={i} position={[0, y, 0]}>
             <mesh position={[0, 0.17, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
               <cylinderGeometry args={[(w * 0.5) / Math.SQRT1_2 * 0.62, (w * 0.5) / Math.SQRT1_2, 0.34, 4]} />
-              <M color={i % 2 ? shadeHex(roof, -0.1) : roof} />
+              <M color={i % 2 ? shadeHex(roof, -0.08) : roof} kind="roof" />
             </mesh>
             <Bx args={[w * 0.66, 0.06, w * 0.66]} position={[0, 0.36, 0]} color={T_GOLD} metal />
             {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (

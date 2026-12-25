@@ -156,7 +156,7 @@ export function ReportScreen() {
                       ))}
                     </tbody>
                   </table>
-                  <p className="text-[11px] text-stone-500 mt-1">* มีประวัติการแก้ไข (ดูรายละเอียดได้ในหน้าเหรียญ/ประวัติ)</p>
+                  <p className="text-xs text-stone-500 mt-1">* มีประวัติการแก้ไข (ดูรายละเอียดได้ในหน้าเหรียญ/ประวัติ)</p>
                 </div>
               </>
             )}

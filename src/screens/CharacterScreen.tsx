@@ -155,7 +155,7 @@ export function CharacterScreen({ patient }: { patient: Patient }) {
                   className={`rounded-xl p-2.5 border-2 text-center transition ${s.device === d.id ? 'border-forest bg-mint-light' : 'border-cream-dark bg-white hover:border-mint'}`}
                 >
                   <div className="font-display text-sm text-forest-dark">{d.name}</div>
-                  <div className="text-[11px] text-stone-500">{d.en}</div>
+                  <div className="text-xs text-stone-500">{d.en}</div>
                 </button>
               ))}
             </div>
