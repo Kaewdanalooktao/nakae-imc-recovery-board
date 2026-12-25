@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addAssessment, addPatient, deletePatient, emptyDb } from './operations';
-import { batchEmpty, batchSize, diff, emptyBase, fromRows } from './cloud';
+import { batchEmpty, batchSize, diff, emptyBase, fromRows, loginEmail, loginName } from './cloud';
 import { defaultCharacter } from '../game/characters';
 
 const input = { patientId: 'IMC-001', hospital: 'รพ.นครพนม', diagnosis: 'Stroke', symptoms: '', onsetDate: '2026-01-01', dischargeDate: '', followupStartDate: '2026-01-02', followupEndDate: '', initialADL: null, characterSettings: defaultCharacter() };
@@ -40,5 +40,13 @@ describe('cloud sync', () => {
     const removed = diff(base, deletePatient(db, 'IMC-001', 'PT'));
     expect(removed.deletePatients).toEqual([{ id: 'IMC-001', base: 1 }]);
     expect(removed.deleteAssessments).toHaveLength(1);
+  });
+});
+
+describe('sign-in name', () => {
+  it('accepts a user name or an email', () => {
+    expect(loginEmail(' Somchai ')).toBe('somchai@imcboard.local');
+    expect(loginEmail('a@b.com')).toBe('a@b.com');
+    expect(loginName('somchai@imcboard.local')).toBe('somchai');
   });
 });

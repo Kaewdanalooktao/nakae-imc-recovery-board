@@ -1,16 +1,12 @@
-// Procedural storybook-realistic character (sculpted in human.ts) with joint-based animation and assistive devices.
+// Procedural chibi character with joint-based animation and assistive devices.
 // Animations are driven in useFrame from the `action` prop – no external assets needed.
 import { useMemo, useRef, type ReactNode } from 'react';
 import type React from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RoundedBox, Sparkles } from '@react-three/drei';
+import { Outlines, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import type { CharacterSettings } from '../types';
 import { Coin, shade } from './parts';
-import {
-  HEAD_R, bandGeometry, bodyPoint, capeGeometry, cuff, faceLine, facePoint, forearm, hairGeometry, headGeometry, headPoint, hipsGeometry, irisMat, lensMat, longHairGeometry, longSleeve,
-  mat, plaidMat, rod, scleraMat, shin as shinGeo, shoe, sinMat, skirt, sleeve, strapGeometry, thigh as thighGeo, torsoGeometry, trouser, upperArm, vestGeometry, type Finish,
-} from './human';
 
 export type CharAction = 'idle' | 'walk' | 'run' | 'happy' | 'wave' | 'coin' | 'levelUp' | 'rest';
 export type Expression = 'smile' | 'excited' | 'happy' | 'sleepy';
@@ -44,31 +40,58 @@ interface Props {
   onStep?: StepHandler;
 }
 
-const LEATHER = '#8A5A34';
-const LEATHER_DARK = '#4E301C';
-const BOOT = '#5A3823';
-const BRASS = '#D9A441';
+// --- Toon "premium mobile RPG" look: stepped shading + ink outlines -----------
+const GRADIENT = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([110, 175, 225, 255]), 4, 1, THREE.RedFormat);
+  t.minFilter = THREE.NearestFilter;
+  t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+})();
+const OUTLINE = '#3B2A22';
+const LEATHER = '#9A6438';
+const LEATHER_DARK = '#5E3B22';
+const BOOT = '#6B4430';
+
+/** Isan pha khao ma (checked cotton cloth) texture. */
+let plaidTex: THREE.CanvasTexture | null = null;
+function plaid() {
+  if (plaidTex) return plaidTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#C8443A';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(30,60,120,0.75)';
+  g.fillRect(0, 0, 32, 64);
+  g.fillRect(0, 0, 64, 32);
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  for (const v of [14, 46]) {
+    g.fillRect(v, 0, 4, 64);
+    g.fillRect(0, v, 64, 4);
+  }
+  plaidTex = new THREE.CanvasTexture(c);
+  plaidTex.wrapS = plaidTex.wrapT = THREE.RepeatWrapping;
+  plaidTex.repeat.set(10, 1);
+  plaidTex.magFilter = THREE.NearestFilter;
+  plaidTex.colorSpace = THREE.SRGBColorSpace;
+  return plaidTex;
+}
 
 type V3 = [number, number, number];
 
-/** Softly lit mesh with inline geometry (props, hats, the elephant). */
-function P({ children, position, rotation, scale, color, kind = 'plain' }: { children: ReactNode; position?: V3; rotation?: V3; scale?: V3 | number; color: string; kind?: Finish; outline?: boolean; t?: number }) {
+/** Toon-shaded mesh with optional ink outline. */
+function P({ children, position, rotation, scale, color, outline = true, t = 0.016 }: { children: ReactNode; position?: V3; rotation?: V3; scale?: V3 | number; color: string; outline?: boolean; t?: number }) {
   return (
-    <mesh position={position} rotation={rotation} scale={scale} material={mat(kind, color)} castShadow>
+    <mesh position={position} rotation={rotation} scale={scale} castShadow>
       {children}
+      <meshToonMaterial color={color} gradientMap={GRADIENT} />
+      {outline && <Outlines thickness={t} color={OUTLINE} />}
     </mesh>
   );
 }
-/** Mesh from a shared sculpted geometry. */
-function G({ geo, m, shadow = true, ...p }: { geo: THREE.BufferGeometry; m: THREE.Material; shadow?: boolean; position?: V3; rotation?: V3; scale?: V3 | number }) {
-  return <mesh geometry={geo} material={m} castShadow={shadow} {...p} />;
-}
 
-const HIP = 0.8;
-const EYE_X = 0.35;
-const EYE_Y = 0.045;
-const EYE_R = 0.05;
-
+const HIP = 0.52;
 
 export function Character({ settings, action, speed = 0, position = [0, 0, 0], rotationY = 0, scale = 1, onStep }: Props) {
   const s = settings;
@@ -121,7 +144,7 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
     const slowDevice = device === 'walker' || device === 'quadCane' || device === 'cane';
 
     if (seated) {
-      by = 0.63;
+      by = 0.58;
       tLx = tRx = -1.5;
       sLx = sRx = 1.45;
     }
@@ -132,10 +155,6 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
         headZ = Math.sin(t * 0.7) * 0.05;
         aLz += Math.sin(t * 2) * 0.03;
         aRz -= Math.sin(t * 2) * 0.03;
-        if (seated) {
-          aLx = aRx = -0.35;
-          eL = eR = -0.95;
-        }
         break;
       }
       case 'walk':
@@ -144,8 +163,8 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
         if (seated) {
           // wheelchair push: both arms cycle on the hand rims
           const c = t * 4;
-          aLx = aRx = -0.15 + Math.sin(c) * 0.4;
-          eL = eR = -0.65 - Math.cos(c) * 0.3;
+          aLx = aRx = -0.6 + Math.sin(c) * 0.55;
+          eL = eR = -0.55 - Math.cos(c) * 0.35;
           aLz = 0.35;
           aRz = -0.35;
           torsoX = 0.12 + Math.sin(c) * 0.06;
@@ -163,8 +182,8 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
           sLx = stepL * 0.6;
           tRx = -stepR * 0.55;
           sRx = stepR * 0.6;
-          aLx = aRx = -0.42;
-          eL = eR = -0.4;
+          aLx = aRx = -1.05;
+          eL = eR = -0.35;
           aLz = 0.1;
           aRz = -0.1;
           torsoX = 0.18;
@@ -177,17 +196,17 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
           if (walker.current) {
             const lift = c < 0.3 ? Math.sin((c / 0.3) * Math.PI) : 0;
             walker.current.position.y = lift * 0.07;
-            walker.current.position.z = 0.3 + (c < 0.3 ? c / 0.3 : 1 - (c - 0.3) / 0.7) * 0.12;
+            walker.current.position.z = 0.42 + (c < 0.3 ? c / 0.3 : 1 - (c - 0.3) / 0.7) * 0.12;
           }
         } else {
           // Gait phase advances with distance travelled, so feet never slide:
           // one step (half a cycle = π) per stride length.
-          const stride = run ? 1.1 : slowDevice ? 0.46 : 0.7;
+          const stride = run ? 0.8 : slowDevice ? 0.32 : 0.5;
           const v = speed > 0 ? speed : run ? 3 : 1.2;
           gait.current += (Math.PI * v * step) / stride;
           const sn = Math.sin(gait.current);
           const cs = Math.cos(gait.current);
-          const amp = run ? 0.85 : slowDevice ? 0.32 : 0.48;
+          const amp = run ? 0.95 : slowDevice ? 0.4 : 0.58;
           // left thigh forward when sn > 0 (negative x = forward)
           tLx = -sn * amp;
           tRx = sn * amp;
@@ -212,8 +231,8 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
             torsoX = 0.24;
           } else torsoX = 0.05;
           // body is lowest at heel strike (legs spread), highest at mid-stance
-          by += (1 - Math.abs(sn)) * (run ? 0.1 : 0.035) - (run ? 0.1 : slowDevice ? 0.03 : 0.065);
-          bRotZ = cs * (run ? 0.025 : 0.03); // weight shift over the stance leg
+          by += (1 - Math.abs(sn)) * (run ? 0.1 : 0.05) - (run ? 0.02 : 0);
+          bRotZ = cs * (run ? 0.035 : 0.055); // weight shift over the stance leg
           torsoY = sn * (run ? 0.2 : 0.13); // shoulders counter-rotate against hips
           headY = -torsoY * 0.8;
           headZ = -bRotZ * 0.7;
@@ -263,7 +282,7 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
       }
       case 'rest': {
         if (!seated) {
-          by = 0.12;
+          by = 0.14;
           tLx = tRx = -1.45;
           sLx = sRx = 0.25;
         }
@@ -279,15 +298,15 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
 
     // Walker idle pose keeps hands on the frame
     if (device === 'walker' && !moving && action !== 'happy' && action !== 'wave' && action !== 'coin' && action !== 'levelUp' && action !== 'rest') {
-      aLx = aRx = -0.42;
-      eL = eR = -0.4;
+      aLx = aRx = -1.05;
+      eL = eR = -0.35;
       aLz = 0.1;
       aRz = -0.1;
       torsoX = 0.12;
     }
     if (walker.current && !moving) {
       walker.current.position.y = 0;
-      walker.current.position.z = 0.33;
+      walker.current.position.z = 0.45;
     }
     // Cane idle pose: hold cane vertical
     if ((device === 'cane' || device === 'quadCane') && !moving && (action === 'idle' || action === 'rest')) {
@@ -321,13 +340,10 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
     lerp(shinL.current, 'x', sLx);
     lerp(shinR.current, 'x', sRx);
 
-    // eyelids: blink, sleepy, and a soft squint when excited
+    // blinking
     if (eyes.current) {
-      const shut = expr === 'sleepy' ? 0.8 : t % 3.9 < 0.13 ? 1 : 0;
-      for (const lid of eyes.current.children) {
-        const target = lid.userData.up ? -0.66 + shut * 1.36 : 0.62 - shut * 0.2;
-        lid.rotation.x += (target - lid.rotation.x) * Math.min(1, dt * 30);
-      }
+      const blink = expr !== 'happy' && t % 3.6 < 0.12;
+      eyes.current.scale.y = expr === 'sleepy' ? 0.15 : blink ? 0.1 : 1;
     }
     // wheelchair wheels
     if (seated) {
@@ -350,54 +366,81 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
 
   const skin = s.skinTone;
   const female = s.gender === 'female';
-  const sex = female ? 'f' : 'm';
-  const outfit = s.outfit ?? 'adventurer';
-  const adv = outfit === 'adventurer';
-  const monk = outfit === 'monk';
-  const elder = ['#ECECEC', '#E3E3E3', '#B9B9B9'].includes(s.hairColor);
   // Leather jerkin, unless the tunic itself is brown – then a forest-green jerkin.
   const vest = ['#A66B3F', '#7D6A4F', '#C9B79C'].includes(s.shirtColor) ? '#2F855A' : LEATHER;
-  const scarfColor = s.shirtColor === '#FFC857' ? '#C8443A' : '#E3A93A';
-  const trim = s.trim ?? '#B3262E';
-  const cloth = mat('cloth', s.shirtColor);
-  const skinM = mat('skin', skin);
-  const longArms = outfit === 'tribal' || outfit === 'villager';
-  const wearsSkirt = female && !seated;
-  const waist = female ? 0.115 : 0.07;
+  const scarfColor = s.shirtColor === '#FFC857' ? '#E05A5A' : '#FFC857';
+  const blushOn = expr !== 'sleepy';
+  const outfit = s.outfit ?? 'adventurer';
+  const adv = outfit === 'adventurer';
 
   const hair = useMemo(() => {
-    const m = mat('hair', s.hairColor);
-    const back = (
-      <G geo={hairGeometry('tied')} m={m} />
+    const c = s.hairColor;
+    const cap = (
+      <P position={[0, 0.07, -0.02]} rotation={[-0.25, 0, 0]} color={c}>
+        <sphereGeometry args={[0.48, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+      </P>
+    );
+    const bangs = (
+      <group>
+        {[-0.62, -0.31, 0, 0.31, 0.62].map((a, i) => (
+          <P key={a} position={[Math.sin(a) * 0.37, 0.22 - Math.abs(a) * 0.08, Math.cos(a) * 0.33]} rotation={[0.35, a, (i - 2) * 0.12]} scale={[1, 0.8, 0.55]} color={c} t={0.012}>
+            <sphereGeometry args={[0.13, 14, 10]} />
+          </P>
+        ))}
+      </group>
     );
     switch (s.hairStyle) {
-      case 'none':
-        return null;
       case 'bald':
-        return <G geo={hairGeometry('balding')} m={m} />;
+        return (
+          <group>
+            {[-1, 1].map((side) =>
+              [0, 1, 2].map((k) => (
+                <P key={`${side}${k}`} position={[side * (0.4 - k * 0.04), 0.02 - k * 0.05, -0.05 - k * 0.12]} color={c} t={0.012}>
+                  <sphereGeometry args={[0.11, 12, 10]} />
+                </P>
+              )),
+            )}
+            <P position={[0, 0.02, -0.38]} scale={[1.4, 0.8, 0.7]} color={c}>
+              <sphereGeometry args={[0.16, 12, 10]} />
+            </P>
+            <mesh position={[0.12, 0.38, 0.18]} rotation={[-0.6, 0.3, 0]} scale={[1, 0.55, 1]}>
+              <circleGeometry args={[0.08, 16]} />
+              <meshBasicMaterial color="#ffffff" transparent opacity={0.45} />
+            </mesh>
+          </group>
+        );
       case 'short':
-        return <G geo={hairGeometry('crop')} m={m} />;
+        return (
+          <group>
+            {cap}
+            {bangs}
+            {[[-0.15, 0.3], [0.05, 0.45], [0.22, 0.25], [-0.02, 0.1]].map(([x, rz], i) => (
+              <P key={i} position={[x, 0.46, -0.05 - i * 0.06]} rotation={[-0.5, 0, rz - 0.3]} color={c} t={0.012}>
+                <coneGeometry args={[0.1, 0.24, 8]} />
+              </P>
+            ))}
+          </group>
+        );
       case 'bun':
         return (
           <group>
-            {back}
-            <mesh position={[0, 0.235, -0.175]} rotation={[-0.7, 0, 0]} scale={[1, 0.82, 1]} material={m} castShadow>
-              <torusKnotGeometry args={[0.052, 0.04, 80, 12, 1, 2]} />
-            </mesh>
-            <mesh position={[0, 0.235, -0.175]} material={m} castShadow>
-              <sphereGeometry args={[0.08, 24, 18]} />
-            </mesh>
-            <P position={[0, 0.25, -0.19]} rotation={[0, 0, 1.15]} color={BRASS} kind="metal">
-              <cylinderGeometry args={[0.005, 0.005, 0.24, 8]} />
+            {cap}
+            {bangs}
+            <P position={[0, 0.42, -0.24]} color={c}>
+              <sphereGeometry args={[0.19, 16, 12]} />
             </P>
-            <group position={[0.15, 0.2, -0.1]} rotation={[0, 0.9, 0]}>
+            <mesh position={[0, 0.44, -0.24]} rotation={[0, 0, 1.2]}>
+              <cylinderGeometry args={[0.014, 0.014, 0.6, 6]} />
+              <meshToonMaterial color="#E0A325" gradientMap={GRADIENT} />
+            </mesh>
+            <group position={[0.2, 0.36, -0.12]}>
               {[0, 1, 2, 3, 4].map((k) => (
-                <P key={k} position={[Math.cos((k * Math.PI * 2) / 5) * 0.026, Math.sin((k * Math.PI * 2) / 5) * 0.026, 0]} rotation={[0, 0, (k * Math.PI * 2) / 5]} scale={[1.3, 0.8, 0.4]} color="#FBF3E4">
-                  <sphereGeometry args={[0.021, 12, 8]} />
+                <P key={k} position={[Math.cos((k * Math.PI * 2) / 5) * 0.05, Math.sin((k * Math.PI * 2) / 5) * 0.05, 0]} color="#F29CB7" t={0.008}>
+                  <sphereGeometry args={[0.04, 8, 6]} />
                 </P>
               ))}
-              <P position={[0, 0, 0.006]} color="#F0B43C">
-                <sphereGeometry args={[0.012, 10, 8]} />
+              <P color="#FFC857" outline={false}>
+                <sphereGeometry args={[0.03, 8, 6]} />
               </P>
             </group>
           </group>
@@ -405,37 +448,54 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
       case 'long':
         return (
           <group>
-            <G geo={hairGeometry('fringe')} m={m} />
-            <G geo={longHairGeometry()} m={m} />
+            {cap}
+            {bangs}
+            <P position={[0, -0.12, -0.2]} color={c}>
+              <capsuleGeometry args={[0.37, 0.32, 6, 16]} />
+            </P>
+            {[-1, 1].map((side) => (
+              <P key={side} position={[side * 0.38, -0.14, 0.08]} rotation={[0, 0, side * 0.12]} color={c} t={0.012}>
+                <capsuleGeometry args={[0.09, 0.28, 4, 10]} />
+              </P>
+            ))}
+            <P position={[0, 0.04, 0.06]} rotation={[-0.35, 0, 0]} color="#2F855A" t={0.01}>
+              <torusGeometry args={[0.485, 0.032, 8, 32, Math.PI]} />
+            </P>
           </group>
         );
       case 'ponytail':
         return (
           <group>
-            <G geo={hairGeometry('fringe')} m={m} />
-            <P position={[0, 0.115, -0.3]} rotation={[0.5, 0, 0]} color="#B8322B" kind="cloth">
-              <torusGeometry args={[0.036, 0.014, 10, 24]} />
-            </P>
-            <group ref={pony} position={[0, 0.115, -0.3]}>
-              <mesh position={[0, -0.19, -0.02]} material={m} castShadow>
-                <latheGeometry args={[[[0.004, -0.2], [0.03, -0.13], [0.052, -0.02], [0.056, 0.08], [0.04, 0.15], [0.026, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), 20]} />
-              </mesh>
+            {cap}
+            {bangs}
+            {[-1, 1].map((side) => (
+              <P key={side} position={[side * 0.09, 0.2, -0.47]} rotation={[0, 0, side * Math.PI / 2]} scale={[1, 1, 0.5]} color="#E05A5A" t={0.01}>
+                <coneGeometry args={[0.07, 0.15, 3]} />
+              </P>
+            ))}
+            <group ref={pony} position={[0, 0.18, -0.47]}>
+              <P position={[0, -0.22, -0.02]} color={c}>
+                <capsuleGeometry args={[0.1, 0.3, 6, 12]} />
+              </P>
+              <P position={[0, -0.45, -0.02]} color={c} t={0.012}>
+                <coneGeometry args={[0.1, 0.18, 10]} />
+              </P>
             </group>
           </group>
         );
+      case 'none':
+        return null;
       case 'conehat':
         // Isan farmer's woven hat (ngob)
         return (
           <group>
-            <G geo={hairGeometry('crop')} m={m} />
-            <group position={[0, 0.2, -0.01]} rotation={[-0.06, 0, 0]}>
-              {[0, 1, 2, 3, 4, 5].map((k) => (
-                <P key={k} position={[0, 0.03 + k * 0.034, 0]} color={k % 2 ? '#D3B06A' : '#E0C07E'} kind="cloth">
-                  <cylinderGeometry args={[0.43 - (k + 1) * 0.07, 0.43 - k * 0.07, 0.036, 48, 1, k < 5]} />
-                </P>
-              ))}
-              <P position={[0, 0.012, 0]} rotation={[Math.PI / 2, 0, 0]} color="#B08A45">
-                <torusGeometry args={[0.43, 0.009, 8, 56]} />
+            {cap}
+            <group position={[0, 0.32, 0]} rotation={[-0.08, 0, 0]}>
+              <P position={[0, 0.16, 0]} color="#E2C37A">
+                <coneGeometry args={[0.78, 0.42, 28]} />
+              </P>
+              <P position={[0, -0.04, 0]} color="#C9A55E" outline={false}>
+                <cylinderGeometry args={[0.36, 0.4, 0.1, 20]} />
               </P>
             </group>
           </group>
@@ -443,17 +503,21 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
       case 'hat':
         return (
           <group>
-            <G geo={hairGeometry('crop')} m={m} />
-            <group position={[0, 0.165, -0.015]} rotation={[-0.1, 0, 0.05]}>
-              <P color="#A97C48" kind="cloth">
-                <latheGeometry args={[[[0.24, 0.02], [0.32, 0.0], [0.4, 0.012], [0.45, 0.045], [0.45, 0.055], [0.4, 0.024], [0.32, 0.013], [0.268, 0.03], [0.262, 0.1], [0.24, 0.18], [0.16, 0.222], [0.002, 0.205]].map(([x, y]) => new THREE.Vector2(x, y)), 56]} />
+            {cap}
+            {bangs}
+            <group position={[0, 0.3, 0]} rotation={[-0.1, 0, 0.06]}>
+              <P color="#B88A52">
+                <cylinderGeometry args={[0.7, 0.72, 0.05, 32]} />
               </P>
-              <P position={[0, 0.05, 0]} color="#2F6B4C" kind="cloth">
-                <cylinderGeometry args={[0.27, 0.274, 0.045, 48, 1, true]} />
+              <P position={[0, 0.17, 0]} color="#B88A52">
+                <cylinderGeometry args={[0.35, 0.44, 0.32, 24]} />
               </P>
-              <group ref={feather} position={[0.265, 0.06, -0.04]}>
-                <P position={[0, 0.12, 0]} scale={[0.28, 1, 0.07]} color="#B8322B">
-                  <sphereGeometry args={[0.12, 16, 14]} />
+              <P position={[0, 0.06, 0]} color="#2F855A" outline={false}>
+                <cylinderGeometry args={[0.445, 0.445, 0.08, 24]} />
+              </P>
+              <group ref={feather} position={[0.38, 0.12, -0.08]}>
+                <P position={[0, 0.2, 0]} scale={[0.35, 1, 0.12]} color="#E05A5A" t={0.01}>
+                  <sphereGeometry args={[0.2, 12, 10]} />
                 </P>
               </group>
             </group>
@@ -462,44 +526,41 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
     }
   }, [s.hairStyle, s.hairColor]);
 
-  const leg = (side: number, thighRef: React.RefObject<THREE.Group>, shinRef: React.RefObject<THREE.Group>) => {
-    const bare = wearsSkirt;
-    const pants = mat('cloth', s.pantsColor);
-    return (
-      <group key={side} ref={thighRef} position={[side * 0.092, 0, 0]}>
-        <G geo={thighGeo()} m={bare ? skinM : pants} />
-        <group ref={shinRef} position={[0, -0.37, 0]}>
-          <G geo={shinGeo()} m={skinM} />
-          {!bare && <G geo={trouser()} m={pants} scale={adv ? [0.93, 0.6, 0.93] : 1} />}
-          {adv && (
-            <P position={[0, -0.27, 0]} color={BOOT} kind="leather">
-              <cylinderGeometry args={[0.076, 0.06, 0.17, 24]} />
-            </P>
-          )}
-          {adv && (
-            <P position={[0, -0.188, 0]} rotation={[Math.PI / 2, 0, 0]} color={LEATHER} kind="leather">
-              <torusGeometry args={[0.073, 0.011, 8, 28]} />
-            </P>
-          )}
-          <G geo={shoe()} m={monk ? skinM : mat('leather', outfit === 'nurse' ? '#F4F2EE' : adv ? BOOT : '#3B2A22')} position={[0, -0.385, 0]} />
-          <G geo={shoe()} m={mat('plain', outfit === 'nurse' ? '#C9C9C9' : '#241812')} position={[0, -0.402, 0]} scale={[1.06, 0.4, 1.04]} />
-        </group>
+  const leg = (side: number, thigh: React.RefObject<THREE.Group>, shin: React.RefObject<THREE.Group>) => (
+    <group key={side} ref={thigh} position={[side * 0.13, 0, 0]}>
+      <P position={[0, -0.12, 0]} color={female ? skin : s.pantsColor}>
+        <capsuleGeometry args={[0.1, 0.12, 4, 12]} />
+      </P>
+      <group ref={shin} position={[0, -0.25, 0]}>
+        <P position={[0, -0.08, 0]} color={BOOT}>
+          <cylinderGeometry args={[0.1, 0.095, 0.2, 14]} />
+        </P>
+        <P position={[0, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]} color="#C9A06B" outline={false}>
+          <torusGeometry args={[0.1, 0.03, 8, 18]} />
+        </P>
+        <mesh position={[0, -0.07, 0.1]}>
+          <boxGeometry args={[0.06, 0.045, 0.015]} />
+          <meshToonMaterial color="#FFC857" gradientMap={GRADIENT} />
+        </mesh>
+        <P position={[0, -0.2, 0.045]} scale={[1, 0.7, 1.45]} color={BOOT}>
+          <sphereGeometry args={[0.118, 14, 10]} />
+        </P>
       </group>
-    );
-  };
+    </group>
+  );
 
   const cane = (device === 'cane' || device === 'quadCane') && (
-    <group position={[0, -0.285, 0.012]}>
-      <mesh position={[0, -0.33, 0]} castShadow>
-        <cylinderGeometry args={[0.014, 0.012, 0.68, 14]} />
+    <group position={[0, -0.16, 0.05]}>
+      <mesh position={[0, -0.27, 0]} castShadow>
+        <cylinderGeometry args={[0.024, 0.024, 0.56, 8]} />
         <meshStandardMaterial color={device === 'cane' ? '#7D4D2A' : '#9AA3AD'} metalness={device === 'cane' ? 0 : 0.7} roughness={0.35} />
       </mesh>
-      <mesh position={[0, 0.012, 0.012]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <capsuleGeometry args={[0.018, 0.11, 8, 14]} />
+      <mesh position={[0, 0.03, 0.05]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <capsuleGeometry args={[0.026, 0.1, 4, 8]} />
         <meshStandardMaterial color="#3A3A3A" />
       </mesh>
       {device === 'quadCane' ? (
-        <group position={[0, -0.64, 0]}>
+        <group position={[0, -0.55, 0]}>
           <mesh>
             <boxGeometry args={[0.14, 0.03, 0.14]} />
             <meshStandardMaterial color="#9AA3AD" metalness={0.7} roughness={0.35} />
@@ -512,31 +573,27 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
           ))}
         </group>
       ) : (
-        <mesh position={[0, -0.675, 0]}>
-          <sphereGeometry args={[0.02, 12, 10]} />
+        <mesh position={[0, -0.56, 0]}>
+          <sphereGeometry args={[0.03, 8, 6]} />
           <meshStandardMaterial color="#222" />
         </mesh>
       )}
     </group>
   );
 
-  const browUp = expr === 'happy' || expr === 'excited' ? 0.05 : expr === 'sleepy' ? -0.03 : 0;
-  const bushy = elder || s.mustache;
-  const eyeAt = (side: number) => {
-    const p = facePoint(side * EYE_X, EYE_Y);
-    return [p.x, p.y, p.z - EYE_R * 0.66] as V3;
-  };
+  const browY = expr === 'happy' || expr === 'excited' ? 0.17 : expr === 'sleepy' ? 0.12 : 0.145;
+  const bushy = s.hairStyle === 'bald' || s.mustache;
 
   return (
     <group ref={root} position={position} rotation={[0, rotationY, 0]} scale={scale}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <circleGeometry args={[0.3, 32]} />
-        <meshBasicMaterial color="#1d3b2a" transparent opacity={0.16} depthWrite={false} />
+        <circleGeometry args={[0.48, 24]} />
+        <meshBasicMaterial color="#1d3b2a" transparent opacity={0.2} depthWrite={false} />
       </mesh>
 
       {seated && <Wheelchair wheels={wheels} />}
       {device === 'walker' && (
-        <group ref={walker} position={[0, 0, 0.33]}>
+        <group ref={walker} position={[0, 0, 0.45]}>
           <WalkerFrame />
         </group>
       )}
@@ -546,267 +603,337 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
         {leg(1, thighR, shinR)}
 
         <group ref={torso}>
-          <G geo={torsoGeometry(sex)} m={cloth} />
-          {!monk && !wearsSkirt && <G geo={hipsGeometry(sex)} m={mat('cloth', s.pantsColor)} />}
-          {/* neck and collar */}
-          <P position={[0, 0.6, 0]} color={skin} kind="skin">
-            <cylinderGeometry args={[female ? 0.05 : 0.06, female ? 0.062 : 0.074, 0.15, 28]} />
+          {/* tunic */}
+          <P position={[0, 0.27, 0]} color={s.shirtColor}>
+            <capsuleGeometry args={[0.26, 0.2, 8, 18]} />
           </P>
-          {!monk && (
-            <P position={[0, 0.562, 0.004]} rotation={[Math.PI / 2 - 0.12, 0, 0]} scale={[1, 0.9, 1]} color={outfit === 'tribal' ? trim : shade(s.shirtColor, -0.1)} kind="cloth">
-              <torusGeometry args={[female ? 0.072 : 0.082, 0.014, 10, 36]} />
-            </P>
-          )}
-          {/* placket and buttons */}
-          {!monk && (
-            <>
-              <G geo={PLACKET(sex)} m={outfit === 'tribal' ? mat('cloth', trim) : mat('cloth', shade(s.shirtColor, -0.06))} shadow={false} />
-              {[0.46, 0.38, 0.3, 0.22, 0.14].map((y) => {
-                const p = bodyPoint(sex, 0, y, 0.009);
-                return (
-                  <P key={y} position={[0, p.y, p.z]} rotation={[Math.PI / 2, 0, 0]} color={outfit === 'tribal' ? '#D8D8DC' : '#F4EAD8'} kind={outfit === 'tribal' ? 'metal' : 'plain'}>
-                    <cylinderGeometry args={[0.0085, 0.0085, 0.006, 14]} />
-                  </P>
-                );
-              })}
-            </>
-          )}
-
+          {/* open adventurer vest */}
           {adv && (
-            <>
-              <mesh geometry={vestGeometry(sex)} material={leatherVest(vest)} castShadow />
-              {/* pha khao ma slung across the chest */}
-              <G geo={bandGeometry(sex, 0.29, 0.17, 0.07, 0.03)} m={plaidMat()} />
-              <G geo={bandGeometry(sex, waist, 0, 0.042, 0.028)} m={mat('leather', LEATHER_DARK)} />
-              <P position={[0, waist, bodyPoint(sex, 0, waist, 0.034).z]} color={BRASS} kind="metal">
-                <torusGeometry args={[0.022, 0.006, 8, 4]} />
-              </P>
-              <RoundedBox args={[0.08, 0.09, 0.045]} radius={0.016} smoothness={3} position={[0.185, waist - 0.05, 0.09]} rotation={[0, 0.9, 0]} material={mat('leather', LEATHER)} castShadow />
-              {/* recovery badge */}
-              <group position={[bodyPoint(sex, 0.55, 0.36, 0.03).x, 0.38, bodyPoint(sex, 0.55, 0.36, 0.03).z]} rotation={[0, 0.5, 0]}>
-                <P rotation={[Math.PI / 2, 0, 0]} color={BRASS} kind="metal">
-                  <cylinderGeometry args={[0.026, 0.026, 0.008, 28]} />
-                </P>
-                {[0, 1].map((k) => (
-                  <P key={k} position={[0, 0, 0.005]} rotation={[0, 0, (k * Math.PI) / 2]} color="#2F855A">
-                    <boxGeometry args={[0.03, 0.009, 0.004]} />
-                  </P>
-                ))}
-              </group>
-              {/* scarf */}
-              <P position={[0, 0.575, 0.004]} rotation={[Math.PI / 2 - 0.16, 0, 0]} scale={[1, 0.95, 1.25]} color={scarfColor} kind="cloth">
-                <torusGeometry args={[0.086, 0.028, 14, 40]} />
-              </P>
-              <group ref={scarf} position={[0.045, 0.555, 0.1]}>
-                <P position={[0, -0.07, 0.012]} rotation={[-0.2, 0, 0]} scale={[1, 1, 0.3]} color={scarfColor} kind="cloth">
-                  <capsuleGeometry args={[0.028, 0.1, 8, 16]} />
-                </P>
-              </group>
-            </>
+            <mesh position={[0, 0.25, 0]} castShadow>
+              <cylinderGeometry args={[0.275, 0.3, 0.42, 28, 1, true, Math.PI * 0.2, Math.PI * 1.6]} />
+              <meshToonMaterial color={vest} gradientMap={GRADIENT} side={THREE.DoubleSide} />
+            </mesh>
           )}
-
-          {monk && (
+          {outfit === 'monk' && (
             <>
-              <G geo={bandGeometry(sex, 0.27, -0.2, 0.17, 0.018)} m={mat('cloth', shade(s.shirtColor, -0.08))} />
-              <G geo={skirt(true)} m={cloth} />
-              <P position={[0, 0.2, 0.24]} color="#2E2622" kind="metal">
-                <sphereGeometry args={[0.085, 28, 16, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58]} />
+              {/* saffron robe draped over the left shoulder + alms bowl */}
+              <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, -0.62, 0]} scale={[1, 0.86, 1]} castShadow>
+                <torusGeometry args={[0.3, 0.075, 8, 36]} />
+                <meshToonMaterial color={shade(s.shirtColor, -0.12)} gradientMap={GRADIENT} />
+                <Outlines thickness={0.01} color={OUTLINE} />
+              </mesh>
+              <P position={[0, 0.0, 0]} color={s.shirtColor}>
+                <cylinderGeometry args={[0.27, 0.34, 0.32, 22]} />
+              </P>
+              <P position={[0, 0.18, 0.34]} scale={[1, 0.7, 1]} color="#3A2E2A">
+                <sphereGeometry args={[0.11, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]} />
               </P>
             </>
           )}
           {outfit === 'tribal' && (
             <>
-              <G geo={bandGeometry(sex, 0.03, 0, 0.045, 0.012)} m={mat('cloth', trim)} />
-              {s.sash && <G geo={bandGeometry(sex, 0.29, 0.18, 0.085, 0.016)} m={mat('cloth', s.sash)} />}
+              {/* woven hem and collar trim */}
+              <P position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} color={s.trim ?? '#C8102E'} t={0.008}>
+                <torusGeometry args={[0.285, 0.035, 8, 30]} />
+              </P>
+              <P position={[0, 0.54, 0.01]} rotation={[Math.PI / 2 - 0.25, 0, 0]} color={s.trim ?? '#C8102E'} t={0.008}>
+                <torusGeometry args={[0.15, 0.035, 8, 22]} />
+              </P>
+              <mesh position={[0, 0.34, 0.258]}>
+                <boxGeometry args={[0.04, 0.4, 0.01]} />
+                <meshToonMaterial color={s.trim ?? '#C8102E'} gradientMap={GRADIENT} />
+              </mesh>
+              {[0.42, 0.3, 0.18].map((y) => (
+                <mesh key={y} position={[0, y, 0.27]}>
+                  <sphereGeometry args={[0.022, 8, 6]} />
+                  <meshToonMaterial color="#E6E6E6" gradientMap={GRADIENT} />
+                </mesh>
+              ))}
+              {/* pha biang shoulder cloth */}
+              {s.sash && (
+                <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, -0.62, 0]} scale={[1, 0.86, 1]} castShadow>
+                  <torusGeometry args={[0.31, 0.05, 8, 36]} />
+                  <meshToonMaterial color={s.sash} gradientMap={GRADIENT} />
+                  <Outlines thickness={0.008} color={OUTLINE} />
+                </mesh>
+              )}
+              {female && (
+                <P position={[0, -0.11, 0]} rotation={[Math.PI / 2, 0, 0]} color={s.trim ?? '#C8102E'} t={0.008}>
+                  <torusGeometry args={[0.365, 0.03, 8, 30]} />
+                </P>
+              )}
             </>
           )}
-          {outfit === 'villager' && <G geo={bandGeometry(sex, 0.05, 0, 0.085, 0.02)} m={plaidMat()} />}
-          {wearsSkirt && <G geo={skirt(false)} m={outfit === 'nurse' ? cloth : sinMat(s.pantsColor, outfit === 'tribal' ? trim : shade(s.pantsColor, -0.12))} />}
+          {outfit === 'villager' && (
+            <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <torusGeometry args={[0.28, 0.05, 8, 30]} />
+              <meshToonMaterial map={plaid()} gradientMap={GRADIENT} />
+              <Outlines thickness={0.008} color={OUTLINE} />
+            </mesh>
+          )}
+          {female && (
+            <P position={[0, 0.02, 0]} color={s.pantsColor}>
+              <cylinderGeometry args={[0.26, 0.37, 0.3, 22]} />
+            </P>
+          )}
+          {/* belt, buckle and pouch */}
+          {adv && (<>
+          <P position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} color={LEATHER_DARK} t={0.01}>
+            <torusGeometry args={[0.28, 0.035, 8, 28]} />
+          </P>
+          <P position={[0, 0.1, 0.305]} color="#FFC857" t={0.01}>
+            <boxGeometry args={[0.1, 0.085, 0.03]} />
+          </P>
+          <P position={[0.25, 0.04, 0.12]} rotation={[0, 0.6, 0]} color={LEATHER} t={0.01}>
+            <boxGeometry args={[0.1, 0.12, 0.07]} />
+          </P>
+          </>)}
+          {/* recovery crest */}
+          {adv && (<>
+          <group position={[0, 0.34, 0.262]}>
+            <P rotation={[Math.PI / 2, 0, 0]} color="#FFC857" t={0.01}>
+              <cylinderGeometry args={[0.055, 0.055, 0.02, 20]} />
+            </P>
+            <mesh position={[0, 0, 0.012]}>
+              <boxGeometry args={[0.055, 0.016, 0.005]} />
+              <meshBasicMaterial color="#2F855A" />
+            </mesh>
+            <mesh position={[0, 0, 0.012]}>
+              <boxGeometry args={[0.016, 0.055, 0.005]} />
+              <meshBasicMaterial color="#2F855A" />
+            </mesh>
+          </group>
+          {/* scarf */}
+          <P position={[0, 0.55, 0.01]} rotation={[Math.PI / 2 - 0.25, 0, 0]} color={scarfColor}>
+            <torusGeometry args={[0.17, 0.06, 10, 22]} />
+          </P>
+          <group ref={scarf} position={[0.09, 0.52, 0.17]}>
+            <P position={[0, -0.1, 0]} color={scarfColor} t={0.01}>
+              <boxGeometry args={[0.09, 0.2, 0.035]} />
+            </P>
+          </group>
+
+          {/* pha khao ma sash across the chest */}
+          <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0.62, 0]} scale={[1, 0.86, 1]} castShadow>
+            <torusGeometry args={[0.31, 0.045, 8, 36]} />
+            <meshToonMaterial map={plaid()} gradientMap={GRADIENT} />
+            <Outlines thickness={0.008} color={OUTLINE} />
+          </mesh>
+          <mesh position={[-0.2, 0.06, 0.21]} rotation={[0, 0, -0.3]} castShadow>
+            <boxGeometry args={[0.08, 0.16, 0.03]} />
+            <meshToonMaterial map={plaid()} gradientMap={GRADIENT} />
+          </mesh>
+          </>)}
 
           {s.cape && (
-            <group ref={cape} position={[0, 0.535, -0.09]}>
-              <G geo={capeGeometry()} m={mat('cloth', s.shirtColor === '#E05A5A' ? '#2F855A' : '#A8322C')} />
+            <group ref={cape} position={[0, 0.55, -0.2]}>
+              <mesh position={[0, -0.32, -0.02]} castShadow>
+                <boxGeometry args={[0.52, 0.64, 0.025]} />
+                <meshToonMaterial color={s.shirtColor === '#E05A5A' ? '#2F855A' : '#C8443A'} gradientMap={GRADIENT} />
+                <Outlines thickness={0.012} color={OUTLINE} />
+              </mesh>
+              <mesh position={[0, -0.63, -0.02]}>
+                <boxGeometry args={[0.53, 0.05, 0.035]} />
+                <meshToonMaterial color="#FFC857" gradientMap={GRADIENT} />
+              </mesh>
+              {[-0.2, 0.2].map((x) => (
+                <mesh key={x} position={[x, 0, 0.02]}>
+                  <sphereGeometry args={[0.045, 10, 8]} />
+                  <meshToonMaterial color="#FFC857" gradientMap={GRADIENT} />
+                </mesh>
+              ))}
             </group>
           )}
 
           {s.backpack && (
-            <group position={[0, 0.27, -0.24]}>
-              <RoundedBox args={[0.27, 0.33, 0.14]} radius={0.04} smoothness={4} material={mat('leather', LEATHER)} castShadow />
-              <RoundedBox args={[0.28, 0.13, 0.155]} radius={0.035} smoothness={4} position={[0, 0.11, 0]} material={mat('leather', LEATHER_DARK)} castShadow />
-              <RoundedBox args={[0.17, 0.11, 0.05]} radius={0.02} smoothness={3} position={[0, -0.07, -0.08]} material={mat('leather', LEATHER_DARK)} castShadow />
-              <P position={[0, 0.215, 0]} rotation={[0, 0, Math.PI / 2]} color="#7FB69A" kind="cloth">
-                <capsuleGeometry args={[0.052, 0.24, 8, 20]} />
+            <group position={[0, 0.3, -0.29]}>
+              <P color={LEATHER}>
+                <boxGeometry args={[0.38, 0.4, 0.2]} />
               </P>
+              <P position={[0, 0.12, 0.02]} color={LEATHER_DARK} t={0.01}>
+                <boxGeometry args={[0.4, 0.15, 0.2]} />
+              </P>
+              <P position={[0, 0.26, -0.02]} rotation={[0, 0, Math.PI / 2]} color="#A7E8C3">
+                <cylinderGeometry args={[0.08, 0.08, 0.44, 14]} />
+              </P>
+              {[-0.13, 0.13].map((x) => (
+                <mesh key={x} position={[x, 0.02, 0.52]}>
+                  <boxGeometry args={[0.05, 0.36, 0.02]} />
+                  <meshToonMaterial color={LEATHER_DARK} gradientMap={GRADIENT} />
+                </mesh>
+              ))}
             </group>
           )}
-
-          {s.backpack && [-1, 1].map((side) => <G key={side} geo={strapGeometry(sex, side)} m={mat('leather', LEATHER_DARK)} />)}
 
           {/* arms */}
           {[
             { ref: armL, side: -1 },
             { ref: armR, side: 1 },
-          ].map(({ ref, side }) => {
-            const bareArm = monk && side === 1;
-            return (
-              <group key={side} ref={ref} position={[side * (female ? 0.172 : 0.2), 0.455, 0]}>
-                <G geo={upperArm()} m={skinM} />
-                {!bareArm && <G geo={longArms ? longSleeve() : sleeve()} m={cloth} />}
-                <group ref={side === -1 ? foreL : foreR} position={[0, -0.25, 0]}>
-                  <G geo={forearm()} m={skinM} />
-                  {longArms && <G geo={cuff()} m={cloth} />}
-                  {outfit === 'tribal' && (
-                    <P position={[0, -0.1, 0]} rotation={[Math.PI / 2, 0, 0]} color={trim} kind="cloth">
-                      <torusGeometry args={[0.052, 0.009, 8, 28]} />
-                    </P>
-                  )}
-                  {adv && (
-                    <P position={[0, -0.155, 0]} color={LEATHER} kind="leather">
-                      <cylinderGeometry args={[0.046, 0.04, 0.085, 24]} />
-                    </P>
-                  )}
-                  <Hand side={side} m={skinM} grip={(side === 1 && (device === 'cane' || device === 'quadCane')) || device === 'walker' || seated} />
-                  {side === 1 && cane}
-                </group>
-              </group>
-            );
-          })}
-
-          {/* head */}
-          <group ref={head} position={[0, 0.915, 0.012]}>
-            <G geo={headGeometry()} m={mat('face', skin)} />
-            {[-1, 1].map((side) => (
-              <group key={side} position={[side * 0.231, -0.012, -0.018]} rotation={[0, side * 0.35, side * -0.12]}>
-                <P scale={[0.38, 1, 0.68]} color={skin} kind="skin">
-                  <sphereGeometry args={[0.058, 24, 18]} />
+          ].map(({ ref, side }) => (
+            <group key={side} ref={ref} position={[side * 0.3, 0.42, 0]}>
+              {adv && (
+                <P position={[0, 0.02, 0]} scale={[1, 0.62, 1]} color={shade(vest, 0.06)} t={0.012}>
+                  <sphereGeometry args={[0.125, 14, 10]} />
                 </P>
-                <P position={[side * 0.014, 0.004, 0.006]} rotation={[0, Math.PI / 2, 0]} scale={[0.66, 1, 1]} color={shade(skin, -0.08)} kind="skin">
-                  <torusGeometry args={[0.036, 0.008, 8, 24]} />
+              )}
+              <P position={[0, -0.1, 0]} color={s.shirtColor}>
+                <capsuleGeometry args={[0.08, 0.12, 4, 10]} />
+              </P>
+              {/* elbow joint */}
+              <group ref={side === -1 ? foreL : foreR} position={[0, -0.2, 0]}>
+                <P position={[0, -0.02, 0]} color={s.shirtColor} t={0.012}>
+                  <sphereGeometry args={[0.078, 12, 10]} />
                 </P>
-                {female && (
-                  <P position={[side * 0.006, -0.066, 0.004]} color={BRASS} kind="metal">
-                    <sphereGeometry args={[0.011, 12, 10]} />
+                <P position={[0, -0.07, 0]} color={adv ? LEATHER : s.shirtColor} t={0.01}>
+                  <cylinderGeometry args={[0.086, 0.08, 0.1, 12]} />
+                </P>
+                {(adv || outfit === 'tribal') && (
+                  <P position={[0, -0.115, 0]} rotation={[Math.PI / 2, 0, 0]} color={adv ? '#FFC857' : s.trim ?? '#C8102E'} outline={false}>
+                    <torusGeometry args={[0.081, 0.018, 6, 14]} />
                   </P>
                 )}
+                <P position={[0, -0.17, 0]} color={skin}>
+                  <sphereGeometry args={[0.088, 12, 10]} />
+                </P>
+                {side === 1 && cane}
               </group>
+            </group>
+          ))}
+
+          {/* head */}
+          <group ref={head} position={[0, 0.98, 0]}>
+            <P scale={[1.04, 0.96, 1]} color={skin} t={0.024}>
+              <sphereGeometry args={[0.46, 36, 26]} />
+            </P>
+            {[-1, 1].map((side) => (
+              <P key={side} position={[side * 0.46, -0.03, 0]} color={skin} t={0.012}>
+                <sphereGeometry args={[0.075, 12, 10]} />
+              </P>
             ))}
             {hair}
-            {outfit === 'tribal' && s.headband && <G geo={HEADBAND()} m={mat('cloth', s.headband)} />}
+            {outfit === 'tribal' && s.headband && (
+              <P position={[0, 0.16, -0.02]} rotation={[Math.PI / 2 - 0.3, 0, 0]} color={s.headband} t={0.01}>
+                <torusGeometry args={[0.47, 0.04, 8, 36]} />
+              </P>
+            )}
             {outfit === 'nurse' && (
-              <group position={[0, 0.265, 0.09]} rotation={[-0.5, 0, 0]}>
-                <P color="#FFFFFF" kind="cloth">
-                  <cylinderGeometry args={[0.15, 0.13, 0.075, 32, 1, true, -1.15, 2.3]} />
+              <group position={[0, 0.42, 0.12]} rotation={[-0.35, 0, 0]}>
+                <P color="#FFFFFF">
+                  <boxGeometry args={[0.36, 0.14, 0.16]} />
                 </P>
-                {[0, 1].map((k) => (
-                  <P key={k} position={[0, 0, 0.143]} rotation={[0, 0, (k * Math.PI) / 2]} color="#C8302E">
-                    <boxGeometry args={[0.04, 0.012, 0.004]} />
-                  </P>
-                ))}
+                <mesh position={[0, 0.01, 0.085]}>
+                  <boxGeometry args={[0.09, 0.025, 0.005]} />
+                  <meshBasicMaterial color="#E05A5A" />
+                </mesh>
+                <mesh position={[0, 0.01, 0.085]}>
+                  <boxGeometry args={[0.025, 0.09, 0.005]} />
+                  <meshBasicMaterial color="#E05A5A" />
+                </mesh>
               </group>
+            )}
+            {!['bald', 'hat', 'none', 'conehat'].includes(s.hairStyle) && (
+              <mesh position={[0, 0.27, 0.06]} rotation={[-1.05, 0, 0]}>
+                <torusGeometry args={[0.37, 0.022, 6, 24, Math.PI * 0.45]} />
+                <meshBasicMaterial color="#ffffff" transparent opacity={0.45} />
+              </mesh>
             )}
 
-            {/* eyes: eyeball, iris, catch-light */}
-            {[-1, 1].map((side) => (
-              <group key={side} position={eyeAt(side)} rotation={[0, side * 0.1, 0]}>
-                <mesh material={scleraMat()}>
-                  <sphereGeometry args={[EYE_R, 32, 24]} />
-                </mesh>
-                <mesh rotation={[Math.PI / 2, 0, 0]} material={irisMat()}>
-                  <sphereGeometry args={[EYE_R * 1.012, 36, 14, 0, Math.PI * 2, 0, 0.66]} />
-                </mesh>
-                <mesh position={[0.012, 0.017, EYE_R * 0.98]}>
-                  <sphereGeometry args={[0.0065, 12, 10]} />
-                  <meshBasicMaterial color="#ffffff" />
-                </mesh>
-              </group>
-            ))}
-            {/* eyelids hinge around each eyeball */}
-            <group ref={eyes}>
-              {[-1, 1].flatMap((side) => [
-                <group key={`u${side}`} userData={{ up: true }} position={eyeAt(side)} rotation={[-0.66, 0, 0]}>
-                  <mesh material={mat('skin', shade(skin, -0.03))}>
-                    <sphereGeometry args={[EYE_R * 1.1, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            {/* eyes */}
+            <group ref={eyes} position={[0, -0.03, 0.405]}>
+              {[-1, 1].map((side) =>
+                expr === 'happy' ? (
+                  <mesh key={side} position={[side * 0.16, 0.02, 0.02]}>
+                    <torusGeometry args={[0.06, 0.02, 6, 16, Math.PI]} />
+                    <meshBasicMaterial color="#2B1D16" />
                   </mesh>
-                  <mesh rotation={[Math.PI / 2, 0, 0]} material={mat('plain', '#2A1812')}>
-                    <torusGeometry args={[EYE_R * 1.09, female ? 0.0058 : 0.004, 8, 36, Math.PI]} />
-                  </mesh>
-                  {female && (
-                    <mesh position={[side * EYE_R * 0.98, 0, EYE_R * 0.52]} rotation={[0, 0, side * -1.1]} material={mat('plain', '#2A1812')}>
-                      <coneGeometry args={[0.0058, 0.026, 8]} />
+                ) : (
+                  <group key={side} position={[side * 0.16, 0, 0]} rotation={[0, side * 0.22, 0]} scale={expr === 'excited' ? 1.12 : 1}>
+                    <mesh scale={[0.82, 1.15, 0.35]}>
+                      <sphereGeometry args={[0.088, 18, 14]} />
+                      <meshBasicMaterial color="#2B1D16" />
                     </mesh>
-                  )}
-                </group>,
-                <group key={`d${side}`} userData={{ up: false }} position={eyeAt(side)} rotation={[0.62, 0, 0]}>
-                  <mesh rotation={[Math.PI, 0, 0]} material={mat('skin', shade(skin, -0.02))}>
-                    <sphereGeometry args={[EYE_R * 1.07, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                  </mesh>
-                </group>,
-              ])}
+                    <mesh position={[0, -0.018, 0.016]} scale={[0.78, 1, 0.3]}>
+                      <sphereGeometry args={[0.062, 16, 12]} />
+                      <meshBasicMaterial color="#7A4A2A" />
+                    </mesh>
+                    <mesh position={[0, -0.04, 0.03]} scale={[1, 0.5, 0.3]}>
+                      <sphereGeometry args={[0.035, 10, 8]} />
+                      <meshBasicMaterial color="#B57A4A" />
+                    </mesh>
+                    <mesh position={[side * 0.02 + 0.006, 0.04, 0.036]}>
+                      <sphereGeometry args={[0.03, 10, 8]} />
+                      <meshBasicMaterial color="#ffffff" />
+                    </mesh>
+                    <mesh position={[-0.022, -0.04, 0.036]}>
+                      <sphereGeometry args={[0.013, 8, 6]} />
+                      <meshBasicMaterial color="#ffffff" />
+                    </mesh>
+                    {female && (
+                      <mesh position={[side * 0.07, 0.085, 0.01]} rotation={[0, 0, side * -0.6]}>
+                        <boxGeometry args={[0.06, 0.016, 0.01]} />
+                        <meshBasicMaterial color="#2B1D16" />
+                      </mesh>
+                    )}
+                  </group>
+                ),
+              )}
             </group>
-            {/* eyebrows (monks shave theirs) */}
-            {!monk && [-1, 1].map((side) => (
-              <G
-                key={side}
-                geo={faceLine(`brow-${side}-${bushy}-${female}`, [[side * 0.16, 0.255], [side * 0.3, 0.32], [side * 0.45, 0.3], [side * 0.55, 0.235]], bushy ? 0.0135 : female ? 0.0065 : 0.01, 0.003)}
-                m={mat('plain', elder ? s.hairColor : shade(s.hairColor, -0.02))}
-                position={[0, browUp * HEAD_R, 0]}
-                shadow={false}
-              />
+            {/* eyebrows */}
+            {[-1, 1].map((side) => (
+              <mesh key={side} position={[side * 0.16, browY, 0.418]} rotation={[0, side * 0.2, Math.PI / 2 + side * (expr === 'sleepy' ? -0.15 : 0.12)]}>
+                <capsuleGeometry args={[bushy ? 0.028 : 0.017, bushy ? 0.09 : 0.07, 4, 8]} />
+                <meshToonMaterial color={bushy && s.hairStyle === 'bald' ? s.hairColor : shade(s.hairColor, -0.1)} gradientMap={GRADIENT} />
+              </mesh>
             ))}
+            {/* nose */}
+            <mesh position={[0, -0.09, 0.448]} scale={[1.2, 0.9, 0.8]}>
+              <sphereGeometry args={[0.028, 10, 8]} />
+              <meshToonMaterial color={shade(skin, -0.07)} gradientMap={GRADIENT} />
+            </mesh>
+            {/* blush */}
+            {blushOn &&
+              [-1, 1].map((side) => (
+                <mesh key={side} position={[side * 0.27, -0.13, 0.36]} rotation={[0, side * 0.6, 0]} scale={[1.3, 0.7, 0.3]}>
+                  <sphereGeometry args={[0.06, 12, 8]} />
+                  <meshBasicMaterial color="#F59A9A" transparent opacity={0.65} />
+                </mesh>
+              ))}
             {/* mouth */}
             {expr === 'smile' || expr === 'sleepy' ? (
-              <>
-                <G geo={faceLine('mouth', [[-0.2, -0.43], [-0.1, -0.485], [0, -0.5], [0.1, -0.485], [0.2, -0.43]], 0.0048, 0.0015)} m={mat('plain', '#8C3B34')} shadow={false} />
-                <G geo={faceLine('lip', [[-0.13, -0.51], [0, -0.545], [0.13, -0.51]], 0.0105, -0.003)} m={mat('skin', female ? '#C9605A' : shade(skin, -0.1))} shadow={false} />
-              </>
+              <mesh position={[0, -0.17, 0.43]} rotation={[0.25, 0, Math.PI]} scale={expr === 'sleepy' ? 0.55 : 1}>
+                <torusGeometry args={[0.055, 0.016, 6, 14, Math.PI]} />
+                <meshBasicMaterial color="#7A2E2A" />
+              </mesh>
             ) : (
-              <group position={facePoint(0, -0.49, -0.014).toArray() as V3} rotation={[0.12, 0, 0]}>
-                <mesh scale={[1.25, 1, 0.42]} rotation={[0, 0, Math.PI]} material={mat('plain', '#5A1C1A')}>
-                  <sphereGeometry args={[0.05, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              <group position={[0, -0.17, 0.425]} rotation={[0.2, 0, 0]}>
+                <mesh scale={[1.1, expr === 'happy' ? 0.8 : 1, 0.5]}>
+                  <sphereGeometry args={[0.065, 16, 10, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58]} />
+                  <meshBasicMaterial color="#6E2424" side={THREE.DoubleSide} />
                 </mesh>
-                <mesh position={[0, -0.006, 0.0075]} scale={[1.05, 0.2, 0.34]} material={mat('plain', '#FFFDF8')}>
-                  <sphereGeometry args={[0.05, 28, 12]} />
-                </mesh>
-                <mesh position={[0, -0.034, 0.008]} scale={[0.7, 0.28, 0.3]} material={mat('plain', '#D96A68')}>
-                  <sphereGeometry args={[0.05, 20, 12]} />
+                <mesh position={[0, -0.035, 0.012]} scale={[1, 0.5, 0.4]}>
+                  <sphereGeometry args={[0.035, 10, 8]} />
+                  <meshBasicMaterial color="#F07C7C" />
                 </mesh>
               </group>
-            )}
-            {/* laugh and forehead lines of the elders */}
-            {elder && (
-              <>
-                {[-1, 1].map((side) => (
-                  <G key={side} geo={faceLine(`fold-${side}`, [[side * 0.15, -0.23], [side * 0.25, -0.33], [side * 0.275, -0.44]], 0.0034, -0.0012)} m={mat('skin', shade(skin, -0.13))} shadow={false} />
-                ))}
-              </>
             )}
             {s.mustache &&
               [-1, 1].map((side) => (
-                <G key={side} geo={faceLine(`mo-${side}`, [[side * 0.01, -0.33], [side * 0.11, -0.36], [side * 0.22, -0.41], [side * 0.28, -0.385]], 0.019, 0.004)} m={mat('hair', s.hairColor)} />
+                <P key={side} position={[side * 0.055, -0.125, 0.44]} rotation={[0, 0, side * -0.35]} scale={[1.3, 0.55, 0.6]} color={s.hairColor} t={0.008}>
+                  <sphereGeometry args={[0.055, 12, 8]} />
+                </P>
               ))}
             {s.glasses && (
-              <group>
-                {[-1, 1].map((side) => {
-                  const [x, y, z] = eyeAt(side);
-                  return (
-                    <group key={side} position={[x, y - 0.004, z + EYE_R * 1.42]} rotation={[0, side * 0.12, 0]}>
-                      <P color="#6E4A2C" kind="metal">
-                        <torusGeometry args={[0.067, 0.0055, 10, 44]} />
-                      </P>
-                      <mesh material={lensMat()}>
-                        <circleGeometry args={[0.066, 36]} />
-                      </mesh>
-
-                    </group>
-                  );
-                })}
-                {[-1, 1].map((side) => {
-                  const [x, y, z] = eyeAt(side);
-                  return <G key={side} geo={rod(`arm-${side}`, [x + side * 0.066, y + 0.012, z + EYE_R * 1.3], [side * 0.238, 0.028, -0.01], 0.004)} m={mat('metal', '#6E4A2C')} shadow={false} />;
-                })}
-                <P position={[0, eyeAt(1)[1] + 0.008, eyeAt(1)[2] + EYE_R * 1.55]} rotation={[0, 0, Math.PI / 2]} color="#6E4A2C" kind="metal">
-                  <capsuleGeometry args={[0.0045, 0.05, 6, 10]} />
-                </P>
+              <group position={[0, -0.03, 0.455]}>
+                {[-1, 1].map((side) => (
+                  <mesh key={side} position={[side * 0.16, 0, -0.01]} rotation={[0, side * 0.22, 0]}>
+                    <torusGeometry args={[0.1, 0.013, 6, 24]} />
+                    <meshToonMaterial color="#8B5A33" gradientMap={GRADIENT} />
+                  </mesh>
+                ))}
+                <mesh position={[0, 0.02, 0]}>
+                  <boxGeometry args={[0.08, 0.015, 0.015]} />
+                  <meshToonMaterial color="#8B5A33" gradientMap={GRADIENT} />
+                </mesh>
               </group>
             )}
           </group>
@@ -829,74 +956,6 @@ export function Character({ settings, action, speed = 0, position = [0, 0, 0], r
   );
 }
 
-
-/** Palm, four fingers and a thumb; closes around a grip when holding something. */
-function Hand({ side, m, grip }: { side: number; m: THREE.Material; grip: boolean }) {
-  const curl = grip ? 1.25 : 0.28;
-  return (
-    <group position={[0, -0.232, 0]}>
-      <mesh position={[0, -0.03, 0]} scale={[0.5, 1, 0.95]} material={m} castShadow>
-        <sphereGeometry args={[0.042, 22, 16]} />
-      </mesh>
-      {[-0.026, -0.009, 0.009, 0.026].map((z, i) => (
-        <group key={z} position={[0, -0.058, z]} rotation={[0, 0, side * -curl * 0.55]}>
-          <mesh position={[0, -0.016, 0]} material={m}>
-            <capsuleGeometry args={[0.0088, 0.022 + (i === 1 || i === 2 ? 0.005 : 0), 6, 12]} />
-          </mesh>
-          <group position={[0, -0.034, 0]} rotation={[0, 0, side * -curl * 0.8]}>
-            <mesh position={[0, -0.01, 0]} material={m}>
-              <capsuleGeometry args={[0.0082, 0.018, 6, 12]} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-      <mesh position={[side * -0.012, -0.032, 0.042]} rotation={[-0.6, 0, side * -curl * 0.4]} material={m}>
-        <capsuleGeometry args={[0.0105, 0.03, 6, 12]} />
-      </mesh>
-    </group>
-  );
-}
-
-let headband: THREE.BufferGeometry | null = null;
-function HEADBAND() {
-  if (headband) return headband;
-  const curve = new THREE.CatmullRomCurve3(
-    Array.from({ length: 36 }, (_, i) => {
-      const a = (i / 36) * Math.PI * 2;
-      const y = 0.46 - 0.1 * (1 - Math.cos(a));
-      const d = new THREE.Vector3(Math.sin(a) * Math.sqrt(1 - y * y), y, Math.cos(a) * Math.sqrt(1 - y * y));
-      return headPoint(d).addScaledVector(d, 0.13 * HEAD_R);
-    }),
-    true,
-  );
-  headband = new THREE.TubeGeometry(curve, 72, 0.016, 10, true);
-  return headband;
-}
-const plackets: Record<string, THREE.BufferGeometry> = {};
-function PLACKET(sex: 'm' | 'f') {
-  if (!plackets[sex]) {
-    const verts: number[] = [];
-    const idx: number[] = [];
-    const N = 24;
-    for (let i = 0; i <= N; i++) {
-      const y = 0.02 + (0.5 * i) / N;
-      for (const a of [-0.1, 0, 0.1]) verts.push(...bodyPoint(sex, a, y, a === 0 ? 0.006 : 0.003).toArray());
-      if (i < N) for (let k = 0; k < 2; k++) { const n = i * 3 + k; idx.push(n, n + 1, n + 3, n + 1, n + 4, n + 3); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((verts.length / 3) * 2), 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    plackets[sex] = g;
-  }
-  return plackets[sex];
-}
-function leatherVest(color: string) {
-  const m = mat('leather', color);
-  m.side = THREE.DoubleSide;
-  return m;
-}
 
 function WalkerFrame() {
   const metal = <meshStandardMaterial color="#B8C2CC" metalness={0.8} roughness={0.25} />;
@@ -1040,11 +1099,11 @@ function PetElephant({ action }: { action: CharAction }) {
         </P>
         <mesh position={[0, 0.66, -0.04]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.27, 0.018, 6, 24]} />
-          <meshStandardMaterial color="#FFC857" roughness={0.7} />
+          <meshToonMaterial color="#FFC857" gradientMap={GRADIENT} />
         </mesh>
         <mesh position={[0, -0.02, -0.38]} rotation={[0.6, 0, 0]}>
           <cylinderGeometry args={[0.02, 0.01, 0.2, 6]} />
-          <meshStandardMaterial color={skin} roughness={0.7} />
+          <meshToonMaterial color={skin} gradientMap={GRADIENT} />
         </mesh>
         {/* head */}
         <group position={[0, 0.66, 0.3]}>
@@ -1058,7 +1117,7 @@ function PetElephant({ action }: { action: CharAction }) {
               </P>
               <mesh position={[side * 0.12, 0, 0.035]} scale={[0.75, 0.75, 0.1]}>
                 <sphereGeometry args={[0.18, 16, 12]} />
-                <meshStandardMaterial color="#F4B6C6" roughness={0.7} />
+                <meshToonMaterial color="#F4B6C6" gradientMap={GRADIENT} />
               </mesh>
             </group>
           ))}
@@ -1093,11 +1152,12 @@ function PetElephant({ action }: { action: CharAction }) {
           {/* gold headpiece */}
           <mesh position={[0, 0.22, 0.12]} rotation={[0.35, 0, 0]}>
             <coneGeometry args={[0.07, 0.16, 8]} />
-            <meshStandardMaterial color="#FFC857" roughness={0.7} />
+            <meshToonMaterial color="#FFC857" gradientMap={GRADIENT} />
+            <Outlines thickness={0.008} color={OUTLINE} />
           </mesh>
           <mesh position={[0, 0.17, 0.08]} rotation={[0.35, 0, 0]}>
             <torusGeometry args={[0.1, 0.018, 6, 16]} />
-            <meshStandardMaterial color="#FFC857" roughness={0.7} />
+            <meshToonMaterial color="#FFC857" gradientMap={GRADIENT} />
           </mesh>
         </group>
       </group>

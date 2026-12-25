@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AchievementId, AppDatabase } from '../types';
 import { clearCloudCache, loadCloudCache, repository, saveCloudCache, saveConflictCopy } from './repository';
-import { batchEmpty, batchSize, diff, emptyBase, isStaff, pull, push, supabase, type Base } from './cloud';
+import { batchEmpty, batchSize, diff, emptyBase, isStaff, loginEmail, loginName, pull, push, supabase, type Base } from './cloud';
 import { emptyDb } from './operations';
 
 /** local = this device only; synced/saving/offline describe the shared database. */
@@ -149,7 +149,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const cached = loadCloudCache(uid);
       baseRef.current = cached?.base ?? emptyBase();
       uidRef.current = uid;
-      setEmail(mail);
+      setEmail(loginName(mail));
       setStatus('connecting');
       // Nothing cached: start from an empty view (not this device's own records) until the pull arrives.
       show(cached?.db ?? { ...emptyDb(), criteriaHistory: emptyDb().criteriaHistory, settings: dbRef.current.settings });
@@ -191,8 +191,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (mail: string, password: string) => {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: mail.trim(), password });
-      if (error) return /invalid login/i.test(error.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่';
+      const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail(mail), password });
+      if (error) return /invalid login/i.test(error.message) ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่';
       try {
         if (!(await isStaff(data.user.id))) {
           await supabase.auth.signOut({ scope: 'local' });

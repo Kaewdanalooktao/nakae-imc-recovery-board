@@ -9,6 +9,14 @@ const URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://dusdtksazktyaafyeblj.s
 const KEY = import.meta.env.VITE_SUPABASE_KEY ?? 'sb_publishable_Kd5hb3iSc40MV9G4ejy-fw_uRK1dY9A';
 export const supabase = createClient(URL, KEY, { auth: { storageKey: 'nakae-imc-auth', detectSessionInUrl: false } });
 
+/** Staff may sign in with a plain user name; the account itself is stored as name@imcboard.local. */
+export const USER_DOMAIN = '@imcboard.local';
+export const loginEmail = (name: string) => {
+  const n = name.trim().toLowerCase();
+  return n.includes('@') ? n : n + USER_DOMAIN;
+};
+export const loginName = (email: string) => (email.endsWith(USER_DOMAIN) ? email.slice(0, -USER_DOMAIN.length) : email);
+
 type Known = Record<string, { v: number; json: string }>;
 /** What the server held the last time we talked to it. */
 export interface Base {

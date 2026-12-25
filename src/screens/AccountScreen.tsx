@@ -28,8 +28,8 @@ export function AccountScreen() {
             else navigate('/patients');
           }}
         >
-          <Field label="อีเมล" required>
-            <input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label="ชื่อผู้ใช้หรืออีเมล" required>
+            <input className="input" type="text" autoCapitalize="none" spellCheck={false} autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="รหัสผ่าน" required>
             <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
