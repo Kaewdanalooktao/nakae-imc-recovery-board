@@ -688,6 +688,22 @@ export interface MapSceneProps {
   nameplate?: { level: number; name: string };
 }
 
+/** The district itself, without markers, characters or sky. */
+export function Diorama({ quality, onSelect }: { quality: Quality; onSelect: (i: number) => void }) {
+  return (
+    <>
+      <Terrain />
+      <Road />
+      <River />
+      <Waterfall />
+      <Scenery quality={quality} />
+      {STATIONS.map((s) => (
+        <Landmark key={s.id} i={s.id} onSelect={onSelect} />
+      ))}
+    </>
+  );
+}
+
 export function MapScene(p: MapSceneProps) {
   const charPos = useRef(new THREE.Vector3());
   const travelling = useRef(false);
@@ -714,14 +730,7 @@ export function MapScene(p: MapSceneProps) {
         shadow-bias={-0.0006}
       />
       <group onPointerMissed={() => p.onSelect(null)}>
-        <Terrain />
-        <Road />
-        <River />
-        <Waterfall />
-        <Scenery quality={p.quality} />
-        {STATIONS.map((s) => (
-          <Landmark key={s.id} i={s.id} onSelect={p.onSelect} />
-        ))}
+        <Diorama quality={p.quality} onSelect={p.onSelect} />
         {STATIONS.map((s) => (
           <StationMarker key={s.id} i={s.id} state={p.state} selected={p.selected === s.id} showLabel={p.showAllLabels} onSelect={p.onSelect} />
         ))}

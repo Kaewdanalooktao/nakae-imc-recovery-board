@@ -16,6 +16,11 @@ import { DashboardScreen } from './screens/DashboardScreen';
 import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { ExploreScreen } from './screens/ExploreScreen';
+import { QuizScreen } from './screens/QuizScreen';
+import { TrainingScreen } from './screens/TrainingScreen';
+
+const PUBLIC = [undefined, 'account', 'quiz', 'map', 'training'];
 
 function PatientRoutes({ route }: { route: string[] }) {
   const { db, apply } = useStore();
@@ -63,8 +68,23 @@ function PatientRoutes({ route }: { route: string[] }) {
 
 export default function App() {
   const route = useRoute();
+  const { cloud } = useStore();
+  // Everything else shows patient records, so it needs the Admin account.
+  const locked = !PUBLIC.includes(route[0]) && !cloud.email;
   let page;
-  switch (route[0]) {
+  switch (locked ? 'locked' : route[0]) {
+    case 'locked':
+      page = <Layout route={route}>{cloud.ready ? <AccountScreen /> : <div className="flex justify-center py-24"><div className="loader-coin" aria-label="กำลังโหลด" /></div>}</Layout>;
+      break;
+    case 'quiz':
+      page = <Layout route={route}><QuizScreen code={route[1]} /></Layout>;
+      break;
+    case 'map':
+      page = <Layout route={route} fullBleed><ExploreScreen /></Layout>;
+      break;
+    case 'training':
+      page = <Layout route={route}><TrainingScreen role={route[1]} /></Layout>;
+      break;
     case undefined:
       page = <WelcomeScreen />;
       break;

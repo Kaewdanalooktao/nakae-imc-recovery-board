@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Cloud, CloudOff, LogIn, RefreshCw } from 'lucide-react';
-import { Award, BarChart3, ClipboardList, Coins, FileText, Home, Map, Settings, User, Users } from 'lucide-react';
+import { Award, BarChart3, ClipboardList, Coins, FileText, Gamepad2, GraduationCap, Home, Map, Settings, User, Users } from 'lucide-react';
 import { navigate, useStore } from '../data/store';
 
 export const PRODUCT_EN = 'NAKAE IMC RECOVERY BOARD';
@@ -23,7 +23,7 @@ function CloudChip() {
   const { cloud } = useStore();
   const off = cloud.status === 'offline';
   const busy = cloud.status === 'saving' || cloud.status === 'connecting';
-  const text = !cloud.email ? 'เข้าสู่ระบบ' : off ? `รอส่ง ${cloud.waiting}` : busy ? 'กำลังบันทึก' : 'บันทึกแล้ว';
+  const text = !cloud.email ? 'Admin' : off ? `รอส่ง ${cloud.waiting}` : busy ? 'กำลังบันทึก' : 'บันทึกแล้ว';
   const Icon = !cloud.email ? LogIn : off ? CloudOff : busy ? RefreshCw : Cloud;
   return (
     <button onClick={() => navigate('/account')} className={`btn btn-sm shrink-0 border ${off ? 'border-gold-dark bg-gold/30 text-brown-dark' : 'border-mint bg-white text-forest'}`} aria-label={`ฐานข้อมูล: ${text}`}>
@@ -47,9 +47,17 @@ const MAIN = [
   { path: '/settings', label: 'ตั้งค่า', icon: Settings, match: ['settings'] },
 ];
 
+/** What visitors see: nothing here touches patient records. */
+const VISITOR = [
+  { path: '/quiz', label: 'เกมตอบคำถาม', icon: Gamepad2, match: ['quiz'] },
+  { path: '/map', label: 'แผนที่เกม', icon: Map, match: ['map'] },
+  { path: '/training', label: 'ฝึกอบรม', icon: GraduationCap, match: ['training'] },
+];
+
 export function Layout({ route, children, fullBleed = false }: { route: string[]; children: ReactNode; fullBleed?: boolean }) {
-  const { db } = useStore();
-  const patientId = route[0] === 'patient' ? route[1] : null;
+  const { db, cloud } = useStore();
+  const nav = cloud.email && !VISITOR.some((m) => m.match.includes(route[0])) ? MAIN : VISITOR;
+  const patientId = cloud.email && route[0] === 'patient' ? route[1] : null;
   const tab = route[2];
   const patient = patientId ? db.patients.find((p) => p.patientId === patientId) : null;
 
@@ -65,7 +73,7 @@ export function Layout({ route, children, fullBleed = false }: { route: string[]
             </div>
           </button>
           <nav className="ml-auto hidden md:flex items-center gap-1.5">
-            {MAIN.map((m) => {
+            {nav.map((m) => {
               const active = m.match.includes(route[0]);
               return (
                 <button key={m.path} onClick={() => navigate(m.path)} className={`btn btn-sm ${active ? 'bg-forest text-white' : 'text-forest hover:bg-mint-light'}`}>
@@ -99,11 +107,11 @@ export function Layout({ route, children, fullBleed = false }: { route: string[]
           “{TAGLINE}” · โรงพยาบาลนาแก จังหวัดนครพนม
         </footer>
       )}
-      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-cream-dark grid grid-cols-5" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-cream-dark grid grid-flow-col auto-cols-fr" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <button onClick={() => navigate('/')} className={`flex flex-col items-center py-2 text-xs ${route.length === 0 ? 'text-forest' : 'text-stone-500'}`}>
           <Home size={20} /> หน้าแรก
         </button>
-        {MAIN.map((m) => (
+        {nav.map((m) => (
           <button key={m.path} onClick={() => navigate(m.path)} className={`flex flex-col items-center py-2 text-xs ${m.match.includes(route[0]) ? 'text-forest font-semibold' : 'text-stone-500'}`}>
             <m.icon size={20} /> {m.label}
           </button>

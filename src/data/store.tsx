@@ -9,6 +9,8 @@ export type CloudStatus = 'local' | 'connecting' | 'synced' | 'saving' | 'offlin
 export interface CloudInfo {
   status: CloudStatus;
   email: string | null;
+  /** False until we know whether an Admin is signed in on this device. */
+  ready: boolean;
   /** Records saved here that the shared database does not have yet. */
   waiting: number;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -16,7 +18,9 @@ export interface CloudInfo {
   syncNow: () => Promise<void>;
   /** Patients that were recorded on this device before signing in. */
   localPatients: number;
-  uploadLocal: () => void;
+  /** Moves records made before signing in to the shared database, then clears them from this device. */
+  uploadLocal: () => Promise<void>;
+  clearLocal: () => void;
 }
 
 export interface PendingJourney {
@@ -85,6 +89,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<CloudStatus>('local');
   const [email, setEmail] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [localTick, setLocalTick] = useState(0);
   const uidRef = useRef<string | null>(null);
   const baseRef = useRef<Base>(emptyBase());
   const busy = useRef<Promise<void> | null>(null);
@@ -196,7 +202,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         if (!(await isStaff(data.user.id))) {
           await supabase.auth.signOut({ scope: 'local' });
-          return 'บัญชีนี้ยังไม่ได้รับสิทธิ์เจ้าหน้าที่ กรุณาติดต่อผู้ดูแลระบบ';
+          return 'บัญชีนี้ไม่มีสิทธิ์ Admin';
         }
       } catch {
         await supabase.auth.signOut({ scope: 'local' });
@@ -219,9 +225,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [leave, sync, toast]);
 
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session && !uidRef.current) void enter(data.session.user.id, data.session.user.email ?? '');
-    });
+    void supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const user = data.session?.user;
+        if (!user || uidRef.current) return;
+        void enter(user.id, user.email ?? '');
+        // Access may have been withdrawn since the last visit; offline we keep the saved copy.
+        isStaff(user.id).then((ok) => { if (!ok) void leave(); }, () => undefined);
+      })
+      .catch(() => undefined)
+      .finally(() => setReady(true));
     const wake = () => {
       if (uidRef.current && document.visibilityState === 'visible') void sync();
     };
@@ -233,7 +247,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', wake);
       window.removeEventListener('online', wake);
     };
-  }, [enter, sync]);
+  }, [enter, leave, sync]);
 
   const commit = useCallback(
     (next: AppDatabase) => {
@@ -293,18 +307,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [confirmState],
   );
 
-  const localPatients = useMemo(() => (email ? repository.load().patients.length : 0), [email]);
+  const localPatients = useMemo(() => (email ? repository.load().patients.length : 0), [email, localTick]);
   const cloud = useMemo<CloudInfo>(
     () => ({
-      status, email, waiting, signIn, signOut, syncNow: sync, localPatients,
-      uploadLocal: () => {
+      status, email, ready, waiting, signIn, signOut, syncNow: sync, localPatients,
+      clearLocal: () => { repository.save(emptyDb()); setLocalTick((n) => n + 1); },
+      uploadLocal: async () => {
         if (dbRef.current.patients.length) return toast('ฐานข้อมูลมีผู้ป่วยอยู่แล้ว จึงไม่นำข้อมูลในเครื่องไปทับ', 'error');
         const own = repository.load();
         commit({ ...own, criteriaHistory: own.criteriaHistory, settings: dbRef.current.settings });
-        toast('กำลังส่งข้อมูลในเครื่องขึ้นฐานข้อมูล');
+        clearTimeout(timer.current);
+        await sync();
+        // Only clear this device once the server is known to hold every record.
+        if (uidRef.current && own.patients.every((p) => baseRef.current.patients[p.patientId]) && batchEmpty(diff(baseRef.current, dbRef.current))) {
+          repository.save(emptyDb());
+          setLocalTick((n) => n + 1);
+          toast('ย้ายข้อมูลขึ้นฐานข้อมูลแล้ว');
+        } else toast('ยังส่งข้อมูลไม่ครบ ข้อมูลเดิมยังอยู่ในเครื่องนี้', 'error');
       },
     }),
-    [status, email, waiting, signIn, signOut, sync, localPatients, commit, toast],
+    [status, email, ready, waiting, signIn, signOut, sync, localPatients, commit, toast],
   );
 
   const value = useMemo<StoreValue>(

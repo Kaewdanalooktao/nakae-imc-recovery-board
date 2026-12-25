@@ -13,7 +13,7 @@ import { MapScene, type CameraApi } from '../three/World';
 import { RewardStage } from '../three/Stages';
 import type { CharAction } from '../three/Character';
 
-function CtrlBtn({ onClick, tip, children, active = false }: { onClick: () => void; tip: string; children: React.ReactNode; active?: boolean }) {
+export function CtrlBtn({ onClick, tip, children, active = false }: { onClick: () => void; tip: string; children: React.ReactNode; active?: boolean }) {
   return (
     <button
       onClick={onClick}

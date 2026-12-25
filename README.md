@@ -19,6 +19,7 @@ npm run build    # production build -> dist/
 | `src/data/operations.ts` | กฎข้อมูลทั้งหมด: validation, 20 rounds, revision history, audit log |
 | `src/data/repository.ts` | ชั้นจัดเก็บในเครื่อง · `src/data/cloud.ts` ซิงก์กับ Supabase เมื่อเข้าสู่ระบบ ดู `docs/supabase-schema.sql` |
 | `src/game/` | 21 ด่าน, ตัวละคร, เหรียญ/Achievement/Level (คำนวณจากจำนวนครั้งที่ประเมินเท่านั้น) |
+| `src/quiz/` | เกมตอบคำถาม IMC (คลังคำถามพร้อมแหล่งอ้างอิง, บอท, ห้องออนไลน์) และหลักสูตร อสม. อสพ. CG |
 | `src/three/` | ฉาก 3D (React Three Fiber): แผนที่, landmark 21 แบบ, ตัวละคร chibi + อุปกรณ์ช่วยเดิน |
 | `src/screens/` | หน้าจอทั้งหมด |
 
@@ -30,7 +31,7 @@ npm run build    # production build -> dist/
 - เกณฑ์แปลผลปรับได้ในหน้าตั้งค่า พร้อมประวัติเวอร์ชัน
 
 ## ฐานข้อมูล
-เข้าสู่ระบบด้วยบัญชีเจ้าหน้าที่ที่อยู่ในตาราง `imcboard_staff` เพื่อบันทึกลงฐานข้อมูลกลาง หากไม่เข้าสู่ระบบ ข้อมูลอยู่ในเครื่องเท่านั้น ใช้รหัสผู้ป่วยแทนชื่อจริงเสมอ
+ข้อมูลผู้ป่วยทุกหน้าเปิดได้เฉพาะ Admin (บัญชีในตาราง `imcboard_staff`) ผู้เยี่ยมชมเล่นเกมตอบคำถาม ดูแผนที่ และฝึกอบรมได้โดยไม่ต้องเข้าสู่ระบบ ห้องออนไลน์ใช้ Supabase Realtime และไม่เก็บข้อมูล ใช้รหัสผู้ป่วยแทนชื่อจริงเสมอ
 
 ## เผยแพร่
 `main` คือซอร์สโค้ด ส่วน `gh-pages` คือผลลัพธ์จาก `npm run build` สำหรับ GitHub Pages

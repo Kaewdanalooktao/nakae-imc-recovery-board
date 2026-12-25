@@ -1,4 +1,4 @@
-import { BarChart3, Map as MapIcon, Play } from 'lucide-react';
+import { BarChart3, Gamepad2, GraduationCap, LogIn, Map as MapIcon, Users } from 'lucide-react';
 import { SceneCanvas } from '../components/SceneCanvas';
 import { PRODUCT_TH, TAGLINE } from '../components/Layout';
 import { navigate, useStore } from '../data/store';
@@ -30,8 +30,8 @@ function Crest() {
 }
 
 export function WelcomeScreen() {
-  const { db } = useStore();
-  const last = db.settings.lastPatientId ? db.patients.find((p) => p.patientId === db.settings.lastPatientId) : null;
+  const { db, cloud } = useStore();
+  const last = cloud.email && db.settings.lastPatientId ? db.patients.find((p) => p.patientId === db.settings.lastPatientId) : null;
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#BFE6F7]">
       <SceneCanvas camera={{ position: [0, 8.5, 21], fov: 40 }} fallback={<div className="absolute inset-0 bg-gradient-to-b from-sky to-[#FFE3B0]" />}>
@@ -63,19 +63,31 @@ export function WelcomeScreen() {
 
         {/* Actions */}
         <div className="pointer-events-auto flex flex-col items-center gap-3 w-full max-w-md menu-rise">
-          <button className="btn-start w-full" onClick={() => navigate('/patients')}>
-            <Play size={26} fill="currentColor" /> เริ่มการผจญภัย
+          <button className="btn-start w-full" onClick={() => navigate('/quiz')}>
+            <Gamepad2 size={28} /> เล่นเกมตอบคำถาม IMC
           </button>
           <div className="flex gap-3 w-full">
-            {last && (
-              <button className="btn-primary flex-1 min-h-[50px]" onClick={() => navigate(`/patient/${last.patientId}/map`)}>
-                <MapIcon size={19} /> เล่นต่อ {last.patientId}
-              </button>
-            )}
-            <button className="btn-light flex-1 min-h-[50px]" onClick={() => navigate('/dashboard')}>
-              <BarChart3 size={19} /> Dashboard
+            <button className="btn-primary flex-1 min-h-[52px] !px-2" onClick={() => navigate('/map')}>
+              <MapIcon size={19} /> ดูแผนที่เกม
+            </button>
+            <button className="btn-primary flex-1 min-h-[52px] !px-2" onClick={() => navigate('/training')}>
+              <GraduationCap size={20} /> อบรม อสม. อสพ. CG
             </button>
           </div>
+          {cloud.email ? (
+            <div className="flex gap-3 w-full">
+              <button className="btn-light flex-1 !px-2" onClick={() => navigate(last ? `/patient/${last.patientId}/map` : '/patients')}>
+                <Users size={18} /> {last ? `ผู้ป่วย ${last.patientId}` : 'ผู้ป่วย'}
+              </button>
+              <button className="btn-light flex-1 !px-2" onClick={() => navigate('/dashboard')}>
+                <BarChart3 size={18} /> Dashboard
+              </button>
+            </div>
+          ) : (
+            <button className="btn-light w-full" onClick={() => navigate('/account')}>
+              <LogIn size={18} /> สำหรับ Admin
+            </button>
+          )}
           <p className="text-white/85 text-xs tagline-shadow">โรงพยาบาลนาแก · จังหวัดนครพนม · Intermediate Care</p>
         </div>
       </div>
